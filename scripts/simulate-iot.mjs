@@ -1,0 +1,90 @@
+/* eslint-disable no-console */
+import fs from 'node:fs'
+import path from 'node:path'
+
+function loadEnvFromLocalFile() {
+  const envPath = path.resolve(process.cwd(), '.env.local')
+  if (!fs.existsSync(envPath)) return
+
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/)
+  for (const line of lines) {
+    if (!line || line.startsWith('#')) continue
+    const idx = line.indexOf('=')
+    if (idx <= 0) continue
+    const key = line.slice(0, idx).trim()
+    const value = line.slice(idx + 1).trim()
+    if (process.env[key] === undefined) process.env[key] = value
+  }
+}
+
+function rnd(min, max) {
+  return min + Math.random() * (max - min)
+}
+
+function makePayload() {
+  return {
+    deviceId: process.env.IOT_DEVICE_ID || 'SIM-ESP32-AO01',
+    pondId:
+      process.env.IOT_POND_ID || '24c76608-0339-4bd0-b647-7cd05d1a56fe',
+    measuredAt: new Date().toISOString(),
+    ph: Number(rnd(7.1, 8.5).toFixed(2)),
+    dissolvedOxygen: Number(rnd(4.5, 8.2).toFixed(2)),
+    temperature: Number(rnd(26.0, 31.5).toFixed(2)),
+    salinity: Number(rnd(8.0, 16.0).toFixed(2)),
+    battery: Number(rnd(72, 100).toFixed(1)),
+    signalRssi: Math.round(rnd(-80, -54)),
+    qualityFlag: Math.random() < 0.9 ? 'good' : 'suspect',
+  }
+}
+
+async function postOnce(baseUrl, apiKey) {
+  const payload = makePayload()
+  const response = await fetch(`${baseUrl}/api/iot/ingest`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+    },
+    body: JSON.stringify(payload),
+  })
+
+  const text = await response.text()
+  console.log(
+    `[${new Date().toLocaleTimeString('vi-VN')}] status=${response.status} payload=${payload.deviceId}/${payload.pondId} body=${text}`
+  )
+}
+
+async function main() {
+  loadEnvFromLocalFile()
+
+  const baseUrl =
+    process.env.IOT_BASE_URL ||
+    'http://localhost:3000' ||
+    process.env.NEXT_PUBLIC_APP_URL
+  const apiKey = process.env.IOT_INGEST_API_KEY || ''
+  const intervalSec = Number(process.env.IOT_SIM_INTERVAL_SEC || '10')
+  const total = Number(process.env.IOT_SIM_TOTAL || '0') // 0 = infinity
+
+  console.log(`Simulator started -> ${baseUrl}/api/iot/ingest`)
+  console.log(
+    `interval=${intervalSec}s total=${total === 0 ? 'infinite' : total}`
+  )
+
+  let count = 0
+  while (true) {
+    count += 1
+    try {
+      await postOnce(baseUrl, apiKey)
+    } catch (err) {
+      console.error(
+        `[${new Date().toLocaleTimeString('vi-VN')}] request failed:`,
+        err?.message || err
+      )
+    }
+
+    if (total > 0 && count >= total) break
+    await new Promise((resolve) => setTimeout(resolve, intervalSec * 1000))
+  }
+}
+
+main()

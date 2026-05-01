@@ -1,0 +1,206 @@
+// ============================================
+// MODELS - Data Types & Interfaces
+// ============================================
+
+// Pond Status
+export type PondStatus = 'active' | 'resting' | 'cleaning' | 'warning' | 'error'
+
+// Species
+export interface Species {
+  id: string
+  name: string
+  scientificName?: string
+  phMin: number
+  phMax: number
+  doMin: number
+  tempMin: number
+  tempMax: number
+  createdAt: Date
+}
+
+// Farm
+export interface Farm {
+  id: string
+  name: string
+  address: string
+  manager: string
+  phone?: string
+  createdAt: Date
+}
+
+// Pond
+export interface Pond {
+  id: string
+  farmId: string
+  code: string
+  name: string
+  speciesId: string
+  species?: Species
+  status: PondStatus
+  area: number // m²
+  stockingDate?: Date
+  stockingQuantity?: number
+  daysInCulture?: number
+  createdAt: Date
+}
+
+// Water Parameters
+export interface WaterParameter {
+  id: string
+  pondId: string
+  ph: number
+  dissolvedOxygen: number // mg/L
+  temperature: number // °C
+  salinity: number // ‰
+  measuredAt: Date
+  createdAt: Date
+}
+
+// Feeding Log
+export interface FeedingLog {
+  id: string
+  pondId: string
+  feedType: string
+  amount: number // kg
+  session: 'morning' | 'afternoon' | 'evening'
+  notes?: string
+  loggedAt: Date
+  createdAt: Date
+}
+
+// Disease & Treatment
+export interface Treatment {
+  id: string
+  pondId: string
+  diseaseName: string
+  medicineName: string
+  dosage: string
+  startDate: Date
+  endDate?: Date
+  notes?: string
+  createdAt: Date
+}
+
+// Mortality Log
+export interface MortalityLog {
+  id: string
+  pondId: string
+  quantity: number
+  cause?: string
+  loggedAt: Date
+  createdAt: Date
+}
+
+// Harvest
+export interface Harvest {
+  id: string
+  pondId: string
+  pond?: Pond
+  harvestDate: Date
+  totalWeight: number // kg
+  averageSize: number // con/kg
+  survivalRate: number // %
+  fcr: number // Feed Conversion Ratio
+  qualityNotes?: string
+  createdAt: Date
+}
+
+// Batch / Lot
+export interface Batch {
+  id: string
+  harvestId: string
+  harvest?: Harvest
+  batchCode: string
+  customerName: string
+  deliveryDate: Date
+  qrCode: string
+  createdAt: Date
+}
+
+// Supplier
+export interface Supplier {
+  id: string
+  name: string
+  type: 'seed' | 'feed' | 'medicine' | 'equipment'
+  phone?: string
+  address?: string
+  createdAt: Date
+}
+
+// Feed Type
+export interface FeedType {
+  id: string
+  name: string
+  brand?: string
+  protein?: number // %
+  price?: number
+  createdAt: Date
+}
+
+// Medicine
+export interface Medicine {
+  id: string
+  name: string
+  type: 'antibiotic' | 'vitamin' | 'probiotic' | 'chemical' | 'other'
+  usage?: string
+  withdrawalPeriod?: number // days
+  createdAt: Date
+}
+
+// KPI Summary
+export interface KPISummary {
+  totalActivePonds: number
+  monthlyProduction: number
+  warningPonds: number
+  untracedBatches: number
+}
+
+// Traceability Data
+export interface TraceabilityData {
+  batch: Batch
+  harvest: Harvest
+  pond: Pond
+  species: Species
+  farm: Farm
+  stockingInfo: {
+    date: Date
+    quantity: number
+    supplier?: string
+  }
+  cultureInfo: {
+    days: number
+    fcr: number
+    treatments: Treatment[]
+  }
+  harvestInfo: {
+    date: Date
+    weight: number
+    survivalRate: number
+  }
+  deliveryInfo: {
+    customer: string
+    date: Date
+  }
+  certifications?: string[]
+  antibioticFree: boolean
+}
+
+// Chart Data
+export interface ChartDataPoint {
+  date: string
+  value: number
+  label?: string
+}
+
+// Alert
+export interface Alert {
+  id: string
+  pondId: string
+  pondName: string
+  type: 'ph' | 'do' | 'temperature' | 'salinity'
+  message: string
+  value: number
+  threshold: { min: number; max: number }
+  severity: 'warning' | 'error'
+  createdAt: Date
+}

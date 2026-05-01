@@ -1,0 +1,237 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { ArrowLeft, Waves, Calendar, Fish, Ruler } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { WaterParamsChart } from '@/components/ponds/water-params-chart'
+import { ApiService } from '@/services/api'
+import type { Pond, WaterParameter, FeedingLog, PondStatus } from '@/models/types'
+
+const statusConfig: Record<
+  PondStatus,
+  { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }
+> = {
+  active: { label: 'Đang nuôi', variant: 'default' },
+  warning: { label: 'Cảnh báo', variant: 'secondary' },
+  resting: { label: 'Nghỉ', variant: 'outline' },
+  cleaning: { label: 'Vệ sinh', variant: 'outline' },
+  error: { label: 'Lỗi', variant: 'destructive' },
+}
+
+export default function PondDetailPage() {
+  const params = useParams()
+  const router = useRouter()
+  const [loading, setLoading] = useState(true)
+  const [pond, setPond] = useState<Pond | null>(null)
+  const [waterParams, setWaterParams] = useState<WaterParameter[]>([])
+  const [feedingLogs, setFeedingLogs] = useState<FeedingLog[]>([])
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const pondId = params.id as string
+        const [pondData, waterData, feedingData] = await Promise.all([
+          ApiService.getPondById(pondId),
+          ApiService.getWaterParameters(pondId, 7),
+          ApiService.getFeedingLogs(pondId, 7),
+        ])
+
+        if (pondData) {
+          setPond(pondData)
+          setWaterParams(waterData)
+          setFeedingLogs(feedingData)
+        }
+      } catch (error) {
+        console.error('Failed to load pond data:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadData()
+  }, [params.id])
+
+  const formatDate = (date?: Date) => {
+    if (!date) return '-'
+    return new Date(date).toLocaleDateString('vi-VN')
+  }
+
+  const getSessionLabel = (session: string) => {
+    const labels: Record<string, string> = {
+      morning: 'Sáng',
+      afternoon: 'Chiều',
+      evening: 'Tối',
+    }
+    return labels[session] || session
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-32" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-64 lg:col-span-1" />
+          <Skeleton className="h-64 lg:col-span-2" />
+        </div>
+        <Skeleton className="h-96" />
+      </div>
+    )
+  }
+
+  if (!pond) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-muted-foreground">Không tìm thấy ao</p>
+        <Button variant="link" onClick={() => router.push('/ponds')}>
+          Quay lại danh sách ao
+        </Button>
+      </div>
+    )
+  }
+
+  const status = statusConfig[pond.status]
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight">{pond.name}</h1>
+            <Badge
+              variant={status.variant}
+              className={
+                pond.status === 'warning'
+                  ? 'bg-warning text-warning-foreground'
+                  : pond.status === 'active'
+                    ? 'bg-success text-success-foreground'
+                    : ''
+              }
+            >
+              {status.label}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground">Mã ao: {pond.code}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <CardTitle>Thông tin cơ bản</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                <Fish className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Loại nuôi</p>
+                <p className="font-medium">{pond.species?.name || '-'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary/10">
+                <Ruler className="h-5 w-5 text-secondary" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Diện tích</p>
+                <p className="font-medium">{pond.area.toLocaleString()} m2</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                <Calendar className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Ngày thả giống</p>
+                <p className="font-medium">{formatDate(pond.stockingDate)}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                <Waves className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Số lượng thả</p>
+                <p className="font-medium">
+                  {pond.stockingQuantity?.toLocaleString() || '-'} con
+                </p>
+              </div>
+            </div>
+            {pond.daysInCulture && (
+              <div className="rounded-lg bg-primary/5 p-4 text-center">
+                <p className="text-3xl font-bold text-primary">
+                  {pond.daysInCulture}
+                </p>
+                <p className="text-sm text-muted-foreground">Ngày nuôi</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="lg:col-span-2">
+          <WaterParamsChart
+            data={waterParams}
+            species={pond.species}
+            pondName={pond.name}
+          />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Nhật ký cho ăn gần đây</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {feedingLogs.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              Chưa có dữ liệu cho ăn
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ngày</TableHead>
+                  <TableHead>Ca</TableHead>
+                  <TableHead>Loại thức ăn</TableHead>
+                  <TableHead className="text-right">Khối lượng</TableHead>
+                  <TableHead>Ghi chú</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {feedingLogs.map((log) => (
+                  <TableRow key={log.id}>
+                    <TableCell>{formatDate(log.loggedAt)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{getSessionLabel(log.session)}</Badge>
+                    </TableCell>
+                    <TableCell>{log.feedType}</TableCell>
+                    <TableCell className="text-right">{log.amount} kg</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {log.notes || '-'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
