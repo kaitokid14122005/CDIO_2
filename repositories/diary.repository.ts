@@ -55,6 +55,27 @@ export const DiaryRepository = {
     }
   },
 
+  async findFeedingLogsByRange(start: Date, end: Date): Promise<FeedingLog[]> {
+    const { data, error } = await supabase
+      .from('feeding_logs')
+      .select('*')
+      .gte('logged_at', start.toISOString())
+      .lt('logged_at', end.toISOString())
+      .order('logged_at', { ascending: false })
+
+    if (error) throw error
+    return (data || []).map((dbLog: any) => ({
+      id: dbLog.id,
+      pondId: dbLog.pond_id,
+      feedType: dbLog.feed_type,
+      amount: dbLog.amount,
+      session: dbLog.session,
+      notes: dbLog.notes,
+      loggedAt: new Date(dbLog.logged_at),
+      createdAt: new Date(dbLog.created_at),
+    }))
+  },
+
   // Water Parameters
   async findWaterParameters(pondId: string, days: number = 7): Promise<WaterParameter[]> {
     const { data, error } = await supabase

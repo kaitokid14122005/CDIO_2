@@ -5,11 +5,6 @@
 
 import { supabase } from '@/lib/supabase'
 import type { Species, Supplier, FeedType, Medicine } from '@/models/types'
-import {
-  mockSuppliers,
-  mockFeedTypes,
-  mockMedicines,
-} from '@/repositories/data/mock-data'
 
 export const MasterDataRepository = {
   async findAllSpecies(): Promise<Species[]> {
@@ -63,11 +58,7 @@ export const MasterDataRepository = {
       .select('*')
       .order('name')
 
-    if (error) {
-      // Fallback để app vẫn chạy khi project chưa tạo bảng master data này.
-      if (error.code === 'PGRST205') return mockSuppliers
-      throw error
-    }
+    if (error) throw error
     return (data || []).map((dbSupplier: any) => ({
       id: dbSupplier.id,
       name: dbSupplier.name,
@@ -84,11 +75,7 @@ export const MasterDataRepository = {
       .select('*')
       .order('name')
 
-    if (error) {
-      // Fallback để app vẫn chạy khi project chưa tạo bảng master data này.
-      if (error.code === 'PGRST205') return mockFeedTypes
-      throw error
-    }
+    if (error) throw error
     return (data || []).map((dbFeed: any) => ({
       id: dbFeed.id,
       name: dbFeed.name,
@@ -105,11 +92,7 @@ export const MasterDataRepository = {
       .select('*')
       .order('name')
 
-    if (error) {
-      // Fallback để app vẫn chạy khi project chưa tạo bảng master data này.
-      if (error.code === 'PGRST205') return mockMedicines
-      throw error
-    }
+    if (error) throw error
     return (data || []).map((dbMed: any) => ({
       id: dbMed.id,
       name: dbMed.name,
