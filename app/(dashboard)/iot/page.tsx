@@ -13,7 +13,7 @@ function formatValue(value: number | undefined, suffix: string) {
 }
 
 export default function IotDashboardPage() {
-  const { loading, error, readings, stats, refresh, refreshing, lastUpdatedAt } =
+  const { loading, error, readings, latestByPond, stats, refresh, refreshing, lastUpdatedAt } =
     useIotDashboard()
 
   return (
@@ -74,7 +74,7 @@ export default function IotDashboardPage() {
         <CardHeader>
           <CardTitle>Dữ liệu gần nhất</CardTitle>
           <CardDescription>
-            {stats.points} bản ghi, {stats.warnings} bản ghi cảnh báo.
+            {stats.points} bản ghi, {stats.ponds} ao, {stats.warnings} bản ghi cảnh báo.
             {lastUpdatedAt && (
               <span className="ml-2">
                 Cập nhật lúc {lastUpdatedAt.toLocaleTimeString('vi-VN')}
@@ -92,7 +92,7 @@ export default function IotDashboardPage() {
           )}
           {!loading &&
             !error &&
-            readings.slice(0, 20).map((item) => (
+            latestByPond.slice(0, 4).map((item) => (
               <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                 <div className="min-w-[140px] text-xs text-muted-foreground">
                   {new Date(item.measured_at).toLocaleString('vi-VN')}

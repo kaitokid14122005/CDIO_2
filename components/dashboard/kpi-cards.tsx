@@ -38,7 +38,7 @@ export function KPICards({ data }: KPICardsProps) {
       title: 'Lô hàng chưa truy xuất',
       value: data.untracedBatches,
       icon: Package,
-      description: 'Cần tạo mã QR',
+      description: 'Thiếu dữ liệu hành trình',
       color: 'text-muted-foreground',
       bgColor: 'bg-muted',
     },

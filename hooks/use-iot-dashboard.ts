@@ -57,20 +57,37 @@ export function useIotDashboard() {
   }, [fetchReadings])
 
   const latest = readings[0] ?? null
+  const latestByPond = useMemo(() => {
+    const seen = new Set<string>()
+    const perPond: SensorReading[] = []
+
+    for (const item of readings) {
+      const pondKey =
+        item.pond?.id?.trim() || item.pond?.code?.trim() || item.pond_id?.trim()
+      if (!pondKey || seen.has(pondKey)) continue
+      seen.add(pondKey)
+      perPond.push(item)
+    }
+
+    return perPond
+  }, [readings])
 
   const stats = useMemo(
     () => ({
       latest,
-      points: readings.length,
-      warnings: readings.filter((item) => item.quality_flag !== 'good').length,
+      // Keep stats aligned with the 4-pond view shown on screen.
+      points: latestByPond.length,
+      warnings: latestByPond.filter((item) => item.quality_flag !== 'good').length,
+      ponds: latestByPond.length,
     }),
-    [latest, readings]
+    [latest, latestByPond]
   )
 
   return {
     loading,
     error,
     readings,
+    latestByPond,
     stats,
     refreshing,
     lastUpdatedAt,

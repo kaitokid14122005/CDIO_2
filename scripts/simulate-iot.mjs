@@ -24,8 +24,8 @@ function rnd(min, max) {
 function makePayload() {
   return {
     deviceId: process.env.IOT_DEVICE_ID || 'SIM-ESP32-AO01',
-    pondId:
-      process.env.IOT_POND_ID || '24c76608-0339-4bd0-b647-7cd05d1a56fe',
+    // Use pond code to stay synchronized with standardized ponds A01..A04.
+    pondId: process.env.IOT_POND_ID || 'A01',
     measuredAt: new Date().toISOString(),
     ph: Number(rnd(7.1, 8.5).toFixed(2)),
     dissolvedOxygen: Number(rnd(4.5, 8.2).toFixed(2)),
