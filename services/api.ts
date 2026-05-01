@@ -14,6 +14,48 @@ import { HarvestRepository } from '@/repositories/harvest.repository'
 import { AlertRepository } from '@/repositories/alert.repository'
 import { MasterDataRepository } from '@/repositories/master-data.repository'
 
+export type QuarterSelection = 'q1' | 'q2' | 'q3' | 'q4' | 'all'
+export type ReportOverview = {
+  productionKg: number
+  productionChangePct: number | null
+  costVnd: number
+  costChangePct: number | null
+  revenueVnd: number | null
+  revenueChangePct: number | null
+  profitVnd: number | null
+  profitChangePct: number | null
+}
+
+function normalizeText(input: string) {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+function percentChange(current: number, previous: number): number | null {
+  if (!Number.isFinite(previous) || previous <= 0) return null
+  return ((current - previous) / previous) * 100
+}
+
+function getPeriodRange(year: number, quarter: QuarterSelection) {
+  if (quarter === 'all') {
+    return { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) }
+  }
+
+  const quarterIndex = Number(quarter.slice(1)) - 1
+  const startMonth = quarterIndex * 3
+  return { start: new Date(year, startMonth, 1), end: new Date(year, startMonth + 3, 1) }
+}
+
+function getPreviousPeriod(year: number, quarter: QuarterSelection) {
+  if (quarter === 'all') return getPeriodRange(year - 1, 'all')
+  const quarterIndex = Number(quarter.slice(1))
+  if (quarterIndex === 1) return getPeriodRange(year - 1, 'q4')
+  return getPeriodRange(year, `q${quarterIndex - 1}` as QuarterSelection)
+}
+
 // Re-export repositories as ApiService for backward compatibility
 export const ApiService = {
   // ---- KPI (Business Logic: tổng hợp từ nhiều nguồn) ----
@@ -33,15 +75,95 @@ export const ApiService = {
       .filter((h) => h.harvestDate.getFullYear() === year && h.harvestDate.getMonth() === month)
       .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
 
-    const untracedBatches = batchesForKpi.filter(
-      (b) => !b.qrUrl || b.qrUrl.trim() === '' || b.timelineCount === 0
-    ).length
+    // QR image is generated dynamically from batch code in UI,
+    // so "untraced" should only mean missing trace timeline data.
+    const untracedBatches = batchesForKpi.filter((b) => b.timelineCount === 0).length
 
     return {
       totalActivePonds: ponds.filter((p) => p.status === 'active').length,
       warningPonds: alerts.length,
       monthlyProduction,
       untracedBatches,
+    }
+  },
+
+  async getReportOverview(year: number, quarter: QuarterSelection): Promise<ReportOverview> {
+    const current = getPeriodRange(year, quarter)
+    const previous = getPreviousPeriod(year, quarter)
+
+    const [harvests, feedLogsCurrent, feedLogsPrevious, feedTypes] = await Promise.all([
+      HarvestRepository.findAll(),
+      DiaryRepository.findFeedingLogsByRange(current.start, current.end),
+      DiaryRepository.findFeedingLogsByRange(previous.start, previous.end),
+      MasterDataRepository.findAllFeedTypes(),
+    ])
+
+    const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
+
+    const productionCurrent = harvests
+      .filter((h) => withinRange(h.harvestDate, current.start, current.end))
+      .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+
+    const productionPrevious = harvests
+      .filter((h) => withinRange(h.harvestDate, previous.start, previous.end))
+      .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+
+    const knownPrices = feedTypes
+      .map((f) => Number(f.price))
+      .filter((price) => Number.isFinite(price) && price > 0)
+    const avgFeedPrice =
+      knownPrices.length > 0
+        ? knownPrices.reduce((sum, value) => sum + value, 0) / knownPrices.length
+        : 0
+
+    const feedTypeMap = new Map(
+      feedTypes.map((f) => [normalizeText(f.name), Number(f.price) || 0] as const)
+    )
+
+    const estimateFeedCost = (
+      logs: Awaited<ReturnType<typeof DiaryRepository.findFeedingLogsByRange>>
+    ) =>
+      logs.reduce((sum, log) => {
+        const normalizedName = normalizeText(log.feedType || '')
+        let price = feedTypeMap.get(normalizedName)
+
+        if (!price && normalizedName) {
+          for (const [feedName, candidatePrice] of feedTypeMap.entries()) {
+            if (feedName.includes(normalizedName) || normalizedName.includes(feedName)) {
+              price = candidatePrice
+              break
+            }
+          }
+        }
+
+        const unitPrice = price && price > 0 ? price : avgFeedPrice
+        return sum + (Number(log.amount) || 0) * (Number(unitPrice) || 0)
+      }, 0)
+
+    const costCurrent = estimateFeedCost(feedLogsCurrent)
+    const costPrevious = estimateFeedCost(feedLogsPrevious)
+
+    // No explicit revenue schema in current Supabase yet.
+    const revenueCurrent: number | null = null
+    const revenuePrevious: number | null = null
+    const profitCurrent = revenueCurrent == null ? null : revenueCurrent - costCurrent
+    const profitPrevious = revenuePrevious == null ? null : revenuePrevious - costPrevious
+
+    return {
+      productionKg: productionCurrent,
+      productionChangePct: percentChange(productionCurrent, productionPrevious),
+      costVnd: costCurrent,
+      costChangePct: percentChange(costCurrent, costPrevious),
+      revenueVnd: revenueCurrent,
+      revenueChangePct:
+        revenueCurrent == null || revenuePrevious == null
+          ? null
+          : percentChange(revenueCurrent, revenuePrevious),
+      profitVnd: profitCurrent,
+      profitChangePct:
+        profitCurrent == null || profitPrevious == null
+          ? null
+          : percentChange(profitCurrent, profitPrevious),
     }
   },
 

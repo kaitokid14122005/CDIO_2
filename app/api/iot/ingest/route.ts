@@ -3,7 +3,7 @@ import { supabaseServer } from '@/lib/supabase-server'
 
 type IngestPayload = {
   deviceId: string
-  pondId: string
+  pondId?: string
   measuredAt?: string
   ph: number
   dissolvedOxygen: number
@@ -21,7 +21,6 @@ const inRange = (value: number, min: number, max: number) =>
 
 function validatePayload(payload: Partial<IngestPayload>): string | null {
   if (!payload.deviceId?.trim()) return 'deviceId is required'
-  if (!payload.pondId?.trim()) return 'pondId is required'
   if (!inRange(toNumber(payload.ph), 0, 14)) return 'ph must be between 0 and 14'
   if (!inRange(toNumber(payload.dissolvedOxygen), 0, 30)) {
     return 'dissolvedOxygen must be between 0 and 30'
@@ -33,6 +32,55 @@ function validatePayload(payload: Partial<IngestPayload>): string | null {
     return 'salinity must be between 0 and 60'
   }
   return null
+}
+
+function derivePondCodeFromDeviceId(deviceId?: string | null): string | null {
+  const raw = (deviceId ?? '').toUpperCase().replace(/\s+/g, '')
+  if (!raw) return null
+  const match = raw.match(/AO0*(\d{1,2})/)
+  if (!match) return null
+  return `A${match[1].padStart(2, '0')}`
+}
+
+async function resolvePondId(rawPondId: string | undefined, deviceId: string): Promise<string | null> {
+  const candidate = rawPondId?.trim() ?? ''
+
+  // 1) Try exact ID match first.
+  if (candidate) {
+    const { data: pondById } = await supabaseServer
+      .from('ponds')
+      .select('id')
+      .eq('id', candidate)
+      .maybeSingle()
+    if (pondById?.id) return pondById.id
+  }
+
+  // 2) Accept code-like payloads from device, e.g. "A01", "AO01", "ao 1".
+  if (candidate) {
+    const upper = candidate.toUpperCase().replace(/\s+/g, '')
+    const codeMatch = upper.match(/^(?:AO)?A?0*(\d{1,2})$/)
+    const normalizedCode = codeMatch ? `A${codeMatch[1].padStart(2, '0')}` : upper
+
+    const { data: pondByCode } = await supabaseServer
+      .from('ponds')
+      .select('id')
+      .eq('code', normalizedCode)
+      .maybeSingle()
+
+    if (pondByCode?.id) return pondByCode.id
+  }
+
+  // 3) Final fallback from device ID convention: ESP32-AO01 -> A01.
+  const fallbackCode = derivePondCodeFromDeviceId(deviceId)
+  if (!fallbackCode) return null
+
+  const { data: pondByDeviceCode } = await supabaseServer
+    .from('ponds')
+    .select('id')
+    .eq('code', fallbackCode)
+    .maybeSingle()
+
+  return pondByDeviceCode?.id ?? null
 }
 
 // ============================================================
@@ -187,12 +235,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: validationError }, { status: 400 })
   }
 
+  const resolvedPondId = await resolvePondId(body.pondId, body.deviceId!)
+  if (!resolvedPondId) {
+    return NextResponse.json(
+      {
+        error:
+          `Cannot resolve pond from pondId=${body.pondId ?? '(empty)'} deviceId=${body.deviceId}. ` +
+          'Use valid pond id / pond code (A01..A99) or deviceId pattern AOxx.',
+      },
+      { status: 400 }
+    )
+  }
+
   const measuredAt = body.measuredAt ? new Date(body.measuredAt) : new Date()
 
   // Bước 1: Lưu sensor reading vào DB
   const { error } = await supabaseServer.from('sensor_readings').insert({
     device_id: body.deviceId!.trim(),
-    pond_id: body.pondId!.trim(),
+    pond_id: resolvedPondId,
     measured_at: measuredAt.toISOString(),
     ph: toNumber(body.ph),
     dissolved_oxygen: toNumber(body.dissolvedOxygen),
@@ -212,7 +272,7 @@ export async function POST(request: Request) {
 
   // Bước 2: Tự động sinh / cập nhật / xóa cảnh báo dựa trên ngưỡng
   await processAlerts(
-    body.pondId!.trim(),
+    resolvedPondId,
     {
       ph: toNumber(body.ph),
       dissolved_oxygen: toNumber(body.dissolvedOxygen),

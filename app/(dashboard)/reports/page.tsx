@@ -1,6 +1,7 @@
 'use client'
 
 import { FileDown, BarChart3, TrendingUp, DollarSign, Package } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -10,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import type { QuarterSelection, ReportOverview } from '@/services/api'
 
 const reportTypes = [
   {
@@ -39,6 +41,60 @@ const reportTypes = [
 ]
 
 export default function ReportsPage() {
+  const [year, setYear] = useState('2025')
+  const [quarter, setQuarter] = useState<QuarterSelection>('q1')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [overview, setOverview] = useState<ReportOverview | null>(null)
+
+  useEffect(() => {
+    async function load() {
+      try {
+        setLoading(true)
+        setError(null)
+        const response = await fetch(
+          `/api/reports/overview?year=${encodeURIComponent(year)}&quarter=${encodeURIComponent(quarter)}`,
+          { cache: 'no-store' }
+        )
+        const payload = await response.json()
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Failed to load report overview')
+        }
+        setOverview(payload.data as ReportOverview)
+      } catch (err) {
+        console.error('Failed to load report overview:', err)
+        setError('Không thể tải số liệu báo cáo từ Supabase')
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [year, quarter])
+
+  const periodLabel = useMemo(() => {
+    if (quarter === 'all') return `Năm ${year}`
+    const q = quarter.toUpperCase().replace('Q', 'Quý ')
+    return `${q}/${year}`
+  }, [quarter, year])
+
+  const periodDescription = useMemo(() => {
+    if (quarter === 'all') return `Số liệu tổng hợp năm ${year}`
+    return `Số liệu tổng hợp ${quarter.toUpperCase().replace('Q', 'quý ')} năm ${year}`
+  }, [quarter, year])
+
+  const formatPercent = (value: number | null) => {
+    if (value == null || !Number.isFinite(value)) return 'Không có kỳ so sánh'
+    const sign = value >= 0 ? '+' : ''
+    return `${sign}${value.toFixed(0)}% so với kỳ trước`
+  }
+
+  const formatCompactVnd = (value: number | null) => {
+    if (value == null || !Number.isFinite(value)) return 'Chưa có dữ liệu'
+    if (Math.abs(value) >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)} tỷ`
+    if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} triệu`
+    return `${Math.round(value).toLocaleString('vi-VN')} đ`
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -47,7 +103,7 @@ export default function ReportsPage() {
           <p className="text-muted-foreground">Xem và xuất các báo cáo thống kê</p>
         </div>
         <div className="flex gap-2">
-          <Select defaultValue="2025">
+          <Select value={year} onValueChange={setYear}>
             <SelectTrigger className="w-32">
               <SelectValue placeholder="Năm" />
             </SelectTrigger>
@@ -57,7 +113,7 @@ export default function ReportsPage() {
               <SelectItem value="2023">2023</SelectItem>
             </SelectContent>
           </Select>
-          <Select defaultValue="q1">
+          <Select value={quarter} onValueChange={(value) => setQuarter(value as QuarterSelection)}>
             <SelectTrigger className="w-32">
               <SelectValue placeholder="Quý" />
             </SelectTrigger>
@@ -104,30 +160,49 @@ export default function ReportsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Tổng quan Quý 1/2025</CardTitle>
-          <CardDescription>Số liệu tổng hợp quý 1 năm 2025</CardDescription>
+          <CardTitle>Tổng quan {periodLabel}</CardTitle>
+          <CardDescription>{periodDescription}</CardDescription>
         </CardHeader>
         <CardContent>
+          {error && (
+            <p className="mb-4 text-sm text-destructive">{error}</p>
+          )}
           <div className="grid gap-6 md:grid-cols-4">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tổng sản lượng</p>
-              <p className="text-2xl font-bold">28,500 kg</p>
-              <p className="text-xs text-success">+15% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : `${(overview?.productionKg ?? 0).toLocaleString('vi-VN')} kg`}
+              </p>
+              <p className="text-xs text-success">
+                {loading ? 'Đang tải...' : formatPercent(overview?.productionChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Doanh thu</p>
-              <p className="text-2xl font-bold">2.85 tỷ</p>
-              <p className="text-xs text-success">+12% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.revenueVnd ?? null)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : formatPercent(overview?.revenueChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Chi phí</p>
-              <p className="text-2xl font-bold">1.52 tỷ</p>
-              <p className="text-xs text-destructive">+8% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.costVnd ?? 0)}
+              </p>
+              <p className="text-xs text-destructive">
+                {loading ? 'Đang tải...' : formatPercent(overview?.costChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Lợi nhuận</p>
-              <p className="text-2xl font-bold">1.33 tỷ</p>
-              <p className="text-xs text-success">+18% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.profitVnd ?? null)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : formatPercent(overview?.profitChangePct ?? null)}
+              </p>
             </div>
           </div>
         </CardContent>
