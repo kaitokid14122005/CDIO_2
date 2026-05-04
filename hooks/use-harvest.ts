@@ -22,7 +22,17 @@ export function useHarvest() {
   const [selectedHarvest, setSelectedHarvest] = useState<Harvest | null>(null)
   const [newBatch, setNewBatch] = useState<Batch | null>(null)
   const [draftCustomerName, setDraftCustomerName] = useState('')
-  const [draftDeliveryDate, setDraftDeliveryDate] = useState<string>('')
+  const [draftDeliveryDate, setDraftDeliveryDate] = useState<Date | undefined>()
+  
+  // Harvest Draft State
+  const [draftPondId, setDraftPondId] = useState('')
+  const [draftHarvestDate, setDraftHarvestDate] = useState<Date | undefined>()
+  const [draftWeight, setDraftWeight] = useState<string>('')
+  const [draftSize, setDraftSize] = useState<string>('')
+  const [draftSurvivalRate, setDraftSurvivalRate] = useState<string>('85')
+  const [draftFcr, setDraftFcr] = useState<string>('1.20')
+  const [draftQuality, setDraftQuality] = useState<string>('')
+  
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -49,7 +59,7 @@ export function useHarvest() {
   const handleOpenBatchDialog = (harvest: Harvest) => {
     setSelectedHarvest(harvest)
     setDraftCustomerName('')
-    setDraftDeliveryDate('')
+    setDraftDeliveryDate(undefined)
     setBatchDialogOpen(true)
   }
 
@@ -59,7 +69,7 @@ export function useHarvest() {
     try {
       setError(null)
       const batchCode = generateBatchCode()
-      const deliveryDate = draftDeliveryDate ? new Date(draftDeliveryDate) : new Date()
+      const deliveryDate = draftDeliveryDate || new Date()
 
       const created = await ApiService.createBatch({
         harvestId: selectedHarvest.id,
@@ -81,6 +91,50 @@ export function useHarvest() {
     }
   }
 
+  const handleCreateHarvest = async () => {
+    if (!draftPondId || !draftHarvestDate || !draftWeight) {
+      setError('Vui lòng nhập đầy đủ Ao, Ngày thu và Khối lượng')
+      return
+    }
+
+    try {
+      setError(null)
+      const harvestDate = draftHarvestDate || new Date()
+      
+      // Calculate mock FCR and Survival Rate if not provided
+      const weight = Number(draftWeight) || 0
+      const size = Number(draftSize) || 30
+      
+      await ApiService.createHarvest({
+        pondId: draftPondId,
+        harvestDate,
+        totalWeight: weight,
+        averageSize: size,
+        survivalRate: Number(draftSurvivalRate) || 85,
+        fcr: Number(draftFcr) || 1.2,
+        qualityNotes: draftQuality,
+      } as any)
+
+      // Refresh list
+      const latestHarvests = await ApiService.getHarvests()
+      setHarvests(latestHarvests)
+      
+      setHarvestDialogOpen(false)
+      
+      // Reset form
+      setDraftPondId('')
+      setDraftHarvestDate(undefined)
+      setDraftWeight('')
+      setDraftSize('')
+      setDraftSurvivalRate('85')
+      setDraftFcr('1.20')
+      setDraftQuality('')
+    } catch (err) {
+      console.error('Failed to create harvest:', err)
+      setError('Không thể tạo đợt thu hoạch. Kiểm tra dữ liệu đầu vào.')
+    }
+  }
+
   const handleExportHarvests = () => exportHarvestsToExcel(harvests)
   const handleExportBatches = () => exportBatchesToExcel(batches)
 
@@ -96,6 +150,15 @@ export function useHarvest() {
     setDraftCustomerName,
     draftDeliveryDate,
     setDraftDeliveryDate,
+    
+    draftPondId, setDraftPondId,
+    draftHarvestDate, setDraftHarvestDate,
+    draftWeight, setDraftWeight,
+    draftSize, setDraftSize,
+    draftSurvivalRate, setDraftSurvivalRate,
+    draftFcr, setDraftFcr,
+    draftQuality, setDraftQuality,
+
     harvestDialogOpen,
     setHarvestDialogOpen,
     batchDialogOpen,
@@ -104,6 +167,7 @@ export function useHarvest() {
     setQrDialogOpen,
     handleOpenBatchDialog,
     handleCreateBatch,
+    handleCreateHarvest,
     handleExportHarvests,
     handleExportBatches,
   }

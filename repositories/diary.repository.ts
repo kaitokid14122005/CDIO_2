@@ -128,6 +128,26 @@ export const DiaryRepository = {
   },
 
   // Treatments
+  async findAllTreatments(): Promise<Treatment[]> {
+    const { data, error } = await supabase
+      .from('treatments')
+      .select('*')
+      .order('start_date', { ascending: false })
+
+    if (error) throw error
+    return (data || []).map((dbT: any) => ({
+      id: dbT.id,
+      pondId: dbT.pond_id,
+      diseaseName: dbT.disease_name,
+      medicineName: dbT.medicine_name,
+      dosage: dbT.dosage,
+      startDate: new Date(dbT.start_date),
+      endDate: dbT.end_date ? new Date(dbT.end_date) : undefined,
+      notes: dbT.notes,
+      createdAt: new Date(dbT.created_at),
+    }))
+  },
+
   async findTreatments(pondId: string): Promise<Treatment[]> {
     const { data, error } = await supabase
       .from('treatments')

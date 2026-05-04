@@ -288,7 +288,7 @@ export function BatchResult({ batch, variant = 'default' }: BatchResultProps) {
                         <div className={`flex h-6 w-6 items-center justify-center rounded-md ${isWhite ? 'bg-white border border-gray-100' : 'bg-muted'}`}>
                           {stageIcon}
                         </div>
-                        <p className="text-sm font-semibold">{item.stage}</p>
+                        <p className={`text-sm font-semibold ${isWhite ? 'text-black' : ''}`}>{item.stage}</p>
                         <div className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />
                           <span>{formatDate(item.created_at)}</span>
@@ -339,7 +339,7 @@ export function BatchResult({ batch, variant = 'default' }: BatchResultProps) {
                     <Award className={`h-5 w-5 ${isWhite ? 'text-teal-500' : 'text-primary'}`} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm mb-2">{cert.cert_type || 'Chứng nhận'}</p>
+                    <p className={`font-semibold text-sm mb-2 ${isWhite ? 'text-black' : ''}`}>{cert.cert_type || 'Chứng nhận'}</p>
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Building2 className="h-3 w-3 text-violet-400" />

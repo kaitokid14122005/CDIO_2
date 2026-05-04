@@ -100,10 +100,17 @@ function CameraScanner({ onResult }: QrScannerProps) {
 
         setScanning(false)
 
-        // Dừng scanner trước, rồi mới navigate
-        scanner.clear()
-          .then(() => { onResultRef.current(code) })
-          .catch(() => { onResultRef.current(code) })
+        // Gọi ngay onResult để tránh bị treo nếu clear() mất thời gian
+        onResultRef.current(code)
+
+        // Dừng scanner ngầm
+        setTimeout(() => {
+          try {
+            scanner.clear().catch(() => undefined)
+          } catch {
+            // ignore
+          }
+        }, 100)
       },
       // Bỏ qua lỗi quét không decode được
       () => undefined

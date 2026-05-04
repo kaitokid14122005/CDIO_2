@@ -17,6 +17,33 @@ export function useSettings() {
   const [medicines, setMedicines] = useState<Medicine[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [speciesDialogOpen, setSpeciesDialogOpen] = useState(false)
+  const [feedDialogOpen, setFeedDialogOpen] = useState(false)
+  const [medicineDialogOpen, setMedicineDialogOpen] = useState(false)
+  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false)
+
+  // Draft states
+  const [draftSpeciesName, setDraftSpeciesName] = useState('')
+  const [draftSpeciesPhMin, setDraftSpeciesPhMin] = useState('7.0')
+  const [draftSpeciesPhMax, setDraftSpeciesPhMax] = useState('9.0')
+  const [draftSpeciesDoMin, setDraftSpeciesDoMin] = useState('3.0')
+  const [draftSpeciesTempMin, setDraftSpeciesTempMin] = useState('24')
+  const [draftSpeciesTempMax, setDraftSpeciesTempMax] = useState('34')
+
+  const [draftFeedName, setDraftFeedName] = useState('')
+  const [draftFeedBrand, setDraftFeedBrand] = useState('')
+  const [draftFeedProtein, setDraftFeedProtein] = useState('')
+  const [draftFeedPrice, setDraftFeedPrice] = useState('')
+
+  const [draftMedName, setDraftMedName] = useState('')
+  const [draftMedType, setDraftMedType] = useState('antibiotic')
+  const [draftMedUsage, setDraftMedUsage] = useState('')
+  const [draftMedWithdrawal, setDraftMedWithdrawal] = useState('')
+
+  const [draftSupName, setDraftSupName] = useState('')
+  const [draftSupType, setDraftSupType] = useState('feed')
+  const [draftSupPhone, setDraftSupPhone] = useState('')
+  const [draftSupAddress, setDraftSupAddress] = useState('')
+
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -91,6 +118,87 @@ export function useSettings() {
     )
   }
 
+  const handleCreateSpecies = async () => {
+    if (!draftSpeciesName) return
+    try {
+      const newSpecies = await ApiService.createSpecies(
+        draftSpeciesName,
+        Number(draftSpeciesPhMin) || 7.0,
+        Number(draftSpeciesPhMax) || 9.0,
+        Number(draftSpeciesDoMin) || 3.0,
+        Number(draftSpeciesTempMin) || 24.0,
+        Number(draftSpeciesTempMax) || 34.0
+      )
+      setSpecies((prev) => [...prev, newSpecies])
+      setSpeciesDialogOpen(false)
+      setDraftSpeciesName('')
+    } catch (err) {
+      console.error('Failed to create species:', err)
+      alert('Không thể tạo loài nuôi mới. Vui lòng thử lại.')
+    }
+  }
+
+  const handleCreateFeed = async () => {
+    if (!draftFeedName) return
+    try {
+      const newFeed = await ApiService.createFeedType(
+        draftFeedName,
+        draftFeedBrand,
+        Number(draftFeedProtein) || undefined,
+        Number(draftFeedPrice) || undefined
+      )
+      setFeedTypes((prev) => [...prev, newFeed])
+      setFeedDialogOpen(false)
+      setDraftFeedName('')
+      setDraftFeedBrand('')
+      setDraftFeedProtein('')
+      setDraftFeedPrice('')
+    } catch (err) {
+      console.error('Failed to create feed:', err)
+      alert('Không thể tạo thức ăn mới. Vui lòng thử lại.')
+    }
+  }
+
+  const handleCreateMedicine = async () => {
+    if (!draftMedName) return
+    try {
+      const newMed = await ApiService.createMedicine(
+        draftMedName,
+        draftMedType,
+        draftMedUsage,
+        Number(draftMedWithdrawal) || undefined
+      )
+      setMedicines((prev) => [...prev, newMed])
+      setMedicineDialogOpen(false)
+      setDraftMedName('')
+      setDraftMedUsage('')
+      setDraftMedWithdrawal('')
+    } catch (err) {
+      console.error('Failed to create medicine:', err)
+      alert('Không thể tạo thuốc mới. Vui lòng thử lại.')
+    }
+  }
+
+  const handleCreateSupplier = async () => {
+    if (!draftSupName) return
+    try {
+      const newSup = await ApiService.createSupplier(
+        draftSupName,
+        draftSupType,
+        draftSupPhone,
+        draftSupAddress
+      )
+      setSuppliers((prev) => [...prev, newSup])
+      setSupplierDialogOpen(false)
+      setDraftSupName('')
+      setDraftSupPhone('')
+      setDraftSupAddress('')
+    } catch (err) {
+      console.error('Failed to create supplier:', err)
+      alert('Không thể tạo nhà cung cấp mới. Vui lòng thử lại.')
+    }
+  }
+
   return {
     loading,
     error,
@@ -98,8 +206,37 @@ export function useSettings() {
     feedTypes,
     medicines,
     suppliers,
-    speciesDialogOpen,
-    setSpeciesDialogOpen,
+    speciesDialogOpen, setSpeciesDialogOpen,
+    feedDialogOpen, setFeedDialogOpen,
+    medicineDialogOpen, setMedicineDialogOpen,
+    supplierDialogOpen, setSupplierDialogOpen,
+
+    draftSpeciesName, setDraftSpeciesName,
+    draftSpeciesPhMin, setDraftSpeciesPhMin,
+    draftSpeciesPhMax, setDraftSpeciesPhMax,
+    draftSpeciesDoMin, setDraftSpeciesDoMin,
+    draftSpeciesTempMin, setDraftSpeciesTempMin,
+    draftSpeciesTempMax, setDraftSpeciesTempMax,
+
+    draftFeedName, setDraftFeedName,
+    draftFeedBrand, setDraftFeedBrand,
+    draftFeedProtein, setDraftFeedProtein,
+    draftFeedPrice, setDraftFeedPrice,
+
+    draftMedName, setDraftMedName,
+    draftMedType, setDraftMedType,
+    draftMedUsage, setDraftMedUsage,
+    draftMedWithdrawal, setDraftMedWithdrawal,
+
+    draftSupName, setDraftSupName,
+    draftSupType, setDraftSupType,
+    draftSupPhone, setDraftSupPhone,
+    draftSupAddress, setDraftSupAddress,
+
+    handleCreateSpecies,
+    handleCreateFeed,
+    handleCreateMedicine,
+    handleCreateSupplier,
     handleExportSpecies,
   }
 }

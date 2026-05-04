@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useSettings } from '@/hooks/use-settings'
 
 const MEDICINE_TYPE_LABELS: Record<string, string> = {
@@ -28,7 +29,38 @@ const SUPPLIER_TYPE_LABELS: Record<string, string> = {
 export default function SettingsPage() {
   const {
     loading, species, feedTypes, medicines, suppliers,
-    speciesDialogOpen, setSpeciesDialogOpen, handleExportSpecies,
+    speciesDialogOpen, setSpeciesDialogOpen,
+    feedDialogOpen, setFeedDialogOpen,
+    medicineDialogOpen, setMedicineDialogOpen,
+    supplierDialogOpen, setSupplierDialogOpen,
+
+    draftSpeciesName, setDraftSpeciesName,
+    draftSpeciesPhMin, setDraftSpeciesPhMin,
+    draftSpeciesPhMax, setDraftSpeciesPhMax,
+    draftSpeciesDoMin, setDraftSpeciesDoMin,
+    draftSpeciesTempMin, setDraftSpeciesTempMin,
+    draftSpeciesTempMax, setDraftSpeciesTempMax,
+
+    draftFeedName, setDraftFeedName,
+    draftFeedBrand, setDraftFeedBrand,
+    draftFeedProtein, setDraftFeedProtein,
+    draftFeedPrice, setDraftFeedPrice,
+
+    draftMedName, setDraftMedName,
+    draftMedType, setDraftMedType,
+    draftMedUsage, setDraftMedUsage,
+    draftMedWithdrawal, setDraftMedWithdrawal,
+
+    draftSupName, setDraftSupName,
+    draftSupType, setDraftSupType,
+    draftSupPhone, setDraftSupPhone,
+    draftSupAddress, setDraftSupAddress,
+
+    handleCreateSpecies,
+    handleCreateFeed,
+    handleCreateMedicine,
+    handleCreateSupplier,
+    handleExportSpecies,
   } = useSettings()
 
   if (loading) {
@@ -82,40 +114,36 @@ export default function SettingsPage() {
                       <div className="grid gap-4 py-4">
                         <div className="grid gap-2">
                           <Label htmlFor="name">Tên loài</Label>
-                          <Input id="name" placeholder="Nhập tên loài" />
-                        </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor="scientific">Tên khoa học</Label>
-                          <Input id="scientific" placeholder="Tên Latin" />
+                          <Input id="name" placeholder="Nhập tên loài" value={draftSpeciesName} onChange={(e) => setDraftSpeciesName(e.target.value)} />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">
                             <Label>pH Min</Label>
-                            <Input type="number" step="0.1" placeholder="7.0" />
+                            <Input type="number" step="0.1" placeholder="7.0" value={draftSpeciesPhMin} onChange={(e) => setDraftSpeciesPhMin(e.target.value)} />
                           </div>
                           <div className="grid gap-2">
                             <Label>pH Max</Label>
-                            <Input type="number" step="0.1" placeholder="8.5" />
+                            <Input type="number" step="0.1" placeholder="8.5" value={draftSpeciesPhMax} onChange={(e) => setDraftSpeciesPhMax(e.target.value)} />
                           </div>
                         </div>
                         <div className="grid grid-cols-3 gap-4">
                           <div className="grid gap-2">
                             <Label>DO Min</Label>
-                            <Input type="number" step="0.1" placeholder="4.0" />
+                            <Input type="number" step="0.1" placeholder="4.0" value={draftSpeciesDoMin} onChange={(e) => setDraftSpeciesDoMin(e.target.value)} />
                           </div>
                           <div className="grid gap-2">
                             <Label>Nhiệt độ Min</Label>
-                            <Input type="number" placeholder="26" />
+                            <Input type="number" placeholder="26" value={draftSpeciesTempMin} onChange={(e) => setDraftSpeciesTempMin(e.target.value)} />
                           </div>
                           <div className="grid gap-2">
                             <Label>Nhiệt độ Max</Label>
-                            <Input type="number" placeholder="32" />
+                            <Input type="number" placeholder="32" value={draftSpeciesTempMax} onChange={(e) => setDraftSpeciesTempMax(e.target.value)} />
                           </div>
                         </div>
                       </div>
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setSpeciesDialogOpen(false)}>Hủy</Button>
-                        <Button onClick={() => setSpeciesDialogOpen(false)}>Lưu</Button>
+                        <Button onClick={handleCreateSpecies}>Lưu</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -125,21 +153,19 @@ export default function SettingsPage() {
             <CardContent>
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Tên loài</TableHead>
-                    <TableHead>Tên khoa học</TableHead>
-                    <TableHead className="text-center">pH</TableHead>
-                    <TableHead className="text-center">DO Min</TableHead>
-                    <TableHead className="text-center">Nhiệt độ</TableHead>
-                    <TableHead className="w-20"></TableHead>
-                  </TableRow>
+                    <TableRow>
+                      <TableHead>Tên loài</TableHead>
+                      <TableHead className="text-center">pH</TableHead>
+                      <TableHead className="text-center">DO Min</TableHead>
+                      <TableHead className="text-center">Nhiệt độ</TableHead>
+                      <TableHead className="w-20"></TableHead>
+                    </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {species.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="italic text-muted-foreground">{s.scientificName}</TableCell>
-                      <TableCell className="text-center">{s.phMin} - {s.phMax}</TableCell>
+                    {species.map((s) => (
+                      <TableRow key={s.id}>
+                        <TableCell className="font-medium">{s.name}</TableCell>
+                        <TableCell className="text-center">{s.phMin} - {s.phMax}</TableCell>
                       <TableCell className="text-center">{s.doMin}</TableCell>
                       <TableCell className="text-center">{s.tempMin} - {s.tempMax}°C</TableCell>
                       <TableCell>
@@ -183,7 +209,41 @@ export default function SettingsPage() {
                   <CardTitle>Danh mục thức ăn</CardTitle>
                   <CardDescription>Quản lý các loại thức ăn</CardDescription>
                 </div>
-                <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                <Dialog open={feedDialogOpen} onOpenChange={setFeedDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Thêm thức ăn mới</DialogTitle>
+                      <DialogDescription>Nhập thông tin thức ăn</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="feedName">Tên thức ăn</Label>
+                        <Input id="feedName" placeholder="Nhập tên" value={draftFeedName} onChange={(e) => setDraftFeedName(e.target.value)} />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="feedBrand">Nhãn hiệu</Label>
+                        <Input id="feedBrand" placeholder="Nhập nhãn hiệu" value={draftFeedBrand} onChange={(e) => setDraftFeedBrand(e.target.value)} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label>Protein (%)</Label>
+                          <Input type="number" placeholder="40" value={draftFeedProtein} onChange={(e) => setDraftFeedProtein(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Giá (VND/kg)</Label>
+                          <Input type="number" placeholder="25000" value={draftFeedPrice} onChange={(e) => setDraftFeedPrice(e.target.value)} />
+                        </div>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setFeedDialogOpen(false)}>Hủy</Button>
+                      <Button onClick={handleCreateFeed}>Lưu</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent>
@@ -227,7 +287,50 @@ export default function SettingsPage() {
                   <CardTitle>Danh mục thuốc &amp; hóa chất</CardTitle>
                   <CardDescription>Quản lý thuốc và hóa chất sử dụng</CardDescription>
                 </div>
-                <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                <Dialog open={medicineDialogOpen} onOpenChange={setMedicineDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Thêm thuốc &amp; hóa chất mới</DialogTitle>
+                      <DialogDescription>Nhập thông tin sử dụng</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="medName">Tên thuốc/hóa chất</Label>
+                        <Input id="medName" placeholder="Nhập tên" value={draftMedName} onChange={(e) => setDraftMedName(e.target.value)} />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Phân loại</Label>
+                        <Select value={draftMedType} onValueChange={setDraftMedType}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Chọn loại" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="antibiotic">Kháng sinh</SelectItem>
+                            <SelectItem value="vitamin">Vitamin</SelectItem>
+                            <SelectItem value="probiotic">Men vi sinh</SelectItem>
+                            <SelectItem value="chemical">Hóa chất</SelectItem>
+                            <SelectItem value="other">Khác</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="medUsage">Công dụng</Label>
+                        <Input id="medUsage" placeholder="Nhập công dụng" value={draftMedUsage} onChange={(e) => setDraftMedUsage(e.target.value)} />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="medWithdrawal">Thời gian cách ly (ngày)</Label>
+                        <Input id="medWithdrawal" type="number" placeholder="0" value={draftMedWithdrawal} onChange={(e) => setDraftMedWithdrawal(e.target.value)} />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setMedicineDialogOpen(false)}>Hủy</Button>
+                      <Button onClick={handleCreateMedicine}>Lưu</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent>
@@ -275,7 +378,49 @@ export default function SettingsPage() {
                   <CardTitle>Nhà cung cấp</CardTitle>
                   <CardDescription>Quản lý thông tin nhà cung cấp</CardDescription>
                 </div>
-                <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                <Dialog open={supplierDialogOpen} onOpenChange={setSupplierDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Thêm nhà cung cấp mới</DialogTitle>
+                      <DialogDescription>Nhập thông tin liên hệ</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="supName">Tên nhà cung cấp</Label>
+                        <Input id="supName" placeholder="Nhập tên" value={draftSupName} onChange={(e) => setDraftSupName(e.target.value)} />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Loại cung cấp</Label>
+                        <Select value={draftSupType} onValueChange={setDraftSupType}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Chọn loại" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="seed">Giống</SelectItem>
+                            <SelectItem value="feed">Thức ăn</SelectItem>
+                            <SelectItem value="medicine">Thuốc</SelectItem>
+                            <SelectItem value="equipment">Thiết bị</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="supPhone">Số điện thoại</Label>
+                        <Input id="supPhone" placeholder="Nhập số điện thoại" value={draftSupPhone} onChange={(e) => setDraftSupPhone(e.target.value)} />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="supAddress">Địa chỉ</Label>
+                        <Input id="supAddress" placeholder="Nhập địa chỉ" value={draftSupAddress} onChange={(e) => setDraftSupAddress(e.target.value)} />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setSupplierDialogOpen(false)}>Hủy</Button>
+                      <Button onClick={handleCreateSupplier}>Lưu</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent>

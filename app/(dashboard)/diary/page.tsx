@@ -1,11 +1,6 @@
 'use client'
 
-// ============================================
-// VIEW: Diary Page (Thin Shell)
-// 528 dòng → ~60 dòng
-// ============================================
-
-import { FileDown, Plus } from 'lucide-react'
+import { FileDown, Plus, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -20,13 +15,43 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { useDiary } from '@/hooks/use-diary'
 import { formatDate, getSessionLabel } from '@/lib/formatters'
+import { DatePicker } from '@/components/ui/date-picker'
 
 export default function DiaryPage() {
   const {
-    loading, ponds, selectedPondId, setSelectedPondId, currentPond,
-    feedingLogs, treatments, waterChartData,
+    loading, error, saving,
+    ponds, selectedPondId, setSelectedPondId, currentPond,
+    feedingLogs, waterParams, treatments, waterChartData,
+
     feedingDialogOpen, setFeedingDialogOpen,
+    draftFeedType, setDraftFeedType,
+    draftAmount, setDraftAmount,
+    draftSession, setDraftSession,
+    draftFeedNotes, setDraftFeedNotes,
+    handleSaveFeeding,
+
     waterDialogOpen, setWaterDialogOpen,
+    draftPh, setDraftPh,
+    draftDo, setDraftDo,
+    draftTemp, setDraftTemp,
+    draftSalinity, setDraftSalinity,
+    handleSaveWater,
+
+    diseaseDialogOpen, setDiseaseDialogOpen,
+    draftDiseaseName, setDraftDiseaseName,
+    draftMedicineName, setDraftMedicineName,
+    draftDosage, setDraftDosage,
+    draftStartDate, setDraftStartDate,
+    draftEndDate, setDraftEndDate,
+    draftDiseaseNotes, setDraftDiseaseNotes,
+    handleSaveTreatment,
+
+    mortalityDialogOpen, setMortalityDialogOpen,
+    draftMortalityDate, setDraftMortalityDate,
+    draftMortalityCount, setDraftMortalityCount,
+    draftMortalityNotes, setDraftMortalityNotes,
+    handleSaveMortality,
+
     handleExportFeeding, handleExportWater,
   } = useDiary()
 
@@ -59,6 +84,8 @@ export default function DiaryPage() {
         </Select>
       </div>
 
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
       <Tabs defaultValue="feeding" className="space-y-4">
         <TabsList>
           <TabsTrigger value="feeding">Cho ăn</TabsTrigger>
@@ -84,22 +111,31 @@ export default function DiaryPage() {
                     <DialogContent>
                       <DialogHeader>
                         <DialogTitle>Thêm nhật ký cho ăn</DialogTitle>
-                        <DialogDescription>Nhập thông tin cho ăn cho ao {currentPond?.name}</DialogDescription>
+                        <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
                         <div className="grid gap-2">
-                          <Label htmlFor="feedType">Loại thức ăn</Label>
-                          <Input id="feedType" placeholder="Nhập loại thức ăn" />
+                          <Label>Loại thức ăn *</Label>
+                          <Input
+                            placeholder="Nhập loại thức ăn"
+                            value={draftFeedType}
+                            onChange={(e) => setDraftFeedType(e.target.value)}
+                          />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">
-                            <Label htmlFor="amount">Khối lượng (kg)</Label>
-                            <Input id="amount" type="number" placeholder="0" />
+                            <Label>Khối lượng (kg) *</Label>
+                            <Input
+                              type="number"
+                              placeholder="0"
+                              value={draftAmount}
+                              onChange={(e) => setDraftAmount(e.target.value)}
+                            />
                           </div>
                           <div className="grid gap-2">
-                            <Label htmlFor="session">Ca</Label>
-                            <Select>
-                              <SelectTrigger><SelectValue placeholder="Chọn ca" /></SelectTrigger>
+                            <Label>Ca</Label>
+                            <Select value={draftSession} onValueChange={(v) => setDraftSession(v as any)}>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="morning">Sáng</SelectItem>
                                 <SelectItem value="afternoon">Chiều</SelectItem>
@@ -109,13 +145,20 @@ export default function DiaryPage() {
                           </div>
                         </div>
                         <div className="grid gap-2">
-                          <Label htmlFor="notes">Ghi chú</Label>
-                          <Textarea id="notes" placeholder="Ghi chú thêm" />
+                          <Label>Ghi chú</Label>
+                          <Textarea
+                            placeholder="Ghi chú thêm"
+                            value={draftFeedNotes}
+                            onChange={(e) => setDraftFeedNotes(e.target.value)}
+                          />
                         </div>
                       </div>
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setFeedingDialogOpen(false)}>Hủy</Button>
-                        <Button onClick={() => setFeedingDialogOpen(false)}>Lưu</Button>
+                        <Button onClick={handleSaveFeeding} disabled={saving}>
+                          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Lưu
+                        </Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -184,33 +227,36 @@ export default function DiaryPage() {
                     <DialogContent>
                       <DialogHeader>
                         <DialogTitle>Nhập thông số nước</DialogTitle>
-                        <DialogDescription>Nhập thông số nước cho ao {currentPond?.name}</DialogDescription>
+                        <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">
-                            <Label htmlFor="ph">pH</Label>
-                            <Input id="ph" type="number" step="0.1" placeholder="7.5" />
+                            <Label>pH *</Label>
+                            <Input type="number" step="0.1" placeholder="7.5" value={draftPh} onChange={(e) => setDraftPh(e.target.value)} />
                           </div>
                           <div className="grid gap-2">
-                            <Label htmlFor="do">DO (mg/L)</Label>
-                            <Input id="do" type="number" step="0.1" placeholder="5.0" />
+                            <Label>DO (mg/L) *</Label>
+                            <Input type="number" step="0.1" placeholder="5.0" value={draftDo} onChange={(e) => setDraftDo(e.target.value)} />
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">
-                            <Label htmlFor="temp">Nhiệt độ (°C)</Label>
-                            <Input id="temp" type="number" step="0.1" placeholder="28.5" />
+                            <Label>Nhiệt độ (°C) *</Label>
+                            <Input type="number" step="0.1" placeholder="28.5" value={draftTemp} onChange={(e) => setDraftTemp(e.target.value)} />
                           </div>
                           <div className="grid gap-2">
-                            <Label htmlFor="salinity">Độ mặn (‰)</Label>
-                            <Input id="salinity" type="number" step="0.1" placeholder="15.0" />
+                            <Label>Độ mặn (‰)</Label>
+                            <Input type="number" step="0.1" placeholder="15.0" value={draftSalinity} onChange={(e) => setDraftSalinity(e.target.value)} />
                           </div>
                         </div>
                       </div>
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setWaterDialogOpen(false)}>Hủy</Button>
-                        <Button onClick={() => setWaterDialogOpen(false)}>Lưu</Button>
+                        <Button onClick={handleSaveWater} disabled={saving}>
+                          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Lưu
+                        </Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -218,7 +264,7 @@ export default function DiaryPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-sm text-muted-foreground">
-                  Ngưỡng cảnh báo pH: {currentPond?.species?.phMin || '7.5'} - {currentPond?.species?.phMax || '8.5'}
+                  Ngưỡng pH: {currentPond?.species?.phMin || '7.5'} - {currentPond?.species?.phMax || '8.5'}
                 </div>
               </CardContent>
             </Card>
@@ -262,7 +308,54 @@ export default function DiaryPage() {
                   <CardTitle>Bệnh &amp; Điều trị</CardTitle>
                   <CardDescription>Ghi chép tình trạng bệnh và các phương pháp điều trị</CardDescription>
                 </div>
-                <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                <Dialog open={diseaseDialogOpen} onOpenChange={setDiseaseDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Thêm ghi chép điều trị</DialogTitle>
+                      <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>Tên bệnh *</Label>
+                        <Input placeholder="VD: Đốm trắng, EMS..." value={draftDiseaseName} onChange={(e) => setDraftDiseaseName(e.target.value)} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label>Tên thuốc *</Label>
+                          <Input placeholder="VD: Vitamin C" value={draftMedicineName} onChange={(e) => setDraftMedicineName(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Liều lượng</Label>
+                          <Input placeholder="VD: 5g/kg thức ăn" value={draftDosage} onChange={(e) => setDraftDosage(e.target.value)} />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label>Ngày bắt đầu *</Label>
+                          <DatePicker date={draftStartDate} setDate={setDraftStartDate} />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Ngày kết thúc</Label>
+                          <DatePicker date={draftEndDate} setDate={setDraftEndDate} />
+                        </div>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Ghi chú</Label>
+                        <Textarea placeholder="Ghi chú thêm" value={draftDiseaseNotes} onChange={(e) => setDraftDiseaseNotes(e.target.value)} />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setDiseaseDialogOpen(false)}>Hủy</Button>
+                      <Button onClick={handleSaveTreatment} disabled={saving}>
+                        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Lưu
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent>
@@ -301,7 +394,40 @@ export default function DiaryPage() {
                   <CardTitle>Hao hụt</CardTitle>
                   <CardDescription>Ghi chép số lượng hao hụt hàng ngày</CardDescription>
                 </div>
-                <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                <Dialog open={mortalityDialogOpen} onOpenChange={setMortalityDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Ghi chép hao hụt</DialogTitle>
+                      <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label>Ngày *</Label>
+                          <DatePicker date={draftMortalityDate} setDate={setDraftMortalityDate} />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Số lượng hao hụt (con) *</Label>
+                          <Input type="number" placeholder="0" value={draftMortalityCount} onChange={(e) => setDraftMortalityCount(e.target.value)} />
+                        </div>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Ghi chú</Label>
+                        <Textarea placeholder="Nguyên nhân hao hụt..." value={draftMortalityNotes} onChange={(e) => setDraftMortalityNotes(e.target.value)} />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setMortalityDialogOpen(false)}>Hủy</Button>
+                      <Button onClick={handleSaveMortality} disabled={saving}>
+                        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Lưu
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </div>
             </CardHeader>
             <CardContent>
