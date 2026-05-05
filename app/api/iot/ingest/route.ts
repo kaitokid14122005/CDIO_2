@@ -98,7 +98,13 @@ type AlertCandidate = {
 
 function buildAlertCandidates(
   reading: { ph: number; dissolved_oxygen: number; temperature: number; salinity: number },
-  species: { ph_min: number; ph_max: number; do_min: number; temp_min: number; temp_max: number } | null
+  species: { ph_min: number; ph_max: number; do_min: number; temp_min: number; temp_max: number } | null,
+  pondOverrides?: {
+    ph: { min: number | null; max: number | null }
+    do: { min: number | null; max: number | null }
+    temperature: { min: number | null; max: number | null }
+    salinity: { min: number | null; max: number | null }
+  }
 ): AlertCandidate[] {
   // Ngưỡng mặc định nếu ao chưa gắn với loài
   const defaults = {
@@ -108,14 +114,28 @@ function buildAlertCandidates(
     salinity: { min: 5.0, max: 25.0 },
   }
 
-  const limits = species
-    ? {
-        ph: { min: species.ph_min, max: species.ph_max },
-        do: { min: species.do_min, max: 20.0 }, // do_max không có trong schema → dùng mặc định
-        temperature: { min: species.temp_min, max: species.temp_max },
-        salinity: { min: defaults.salinity.min, max: defaults.salinity.max },
-      }
-    : defaults
+  // Ưu tiên: Ngưỡng riêng của Ao > Ngưỡng của Loài > Mặc định
+  const resolve = (
+    type: 'ph' | 'do' | 'temperature' | 'salinity',
+    speciesMin?: number,
+    speciesMax?: number
+  ) => {
+    const ov = pondOverrides?.[type]
+    const min = (ov?.min != null && Number.isFinite(Number(ov.min)))
+      ? Number(ov.min)
+      : (speciesMin != null ? speciesMin : defaults[type].min)
+    const max = (ov?.max != null && Number.isFinite(Number(ov.max)))
+      ? Number(ov.max)
+      : (speciesMax != null ? speciesMax : defaults[type].max)
+    return { min, max }
+  }
+
+  const limits = {
+    ph: resolve('ph', species?.ph_min, species?.ph_max),
+    do: resolve('do', species?.do_min, 20.0),
+    temperature: resolve('temperature', species?.temp_min, species?.temp_max),
+    salinity: resolve('salinity', undefined, undefined),
+  }
 
   const candidates: AlertCandidate[] = []
 
@@ -164,10 +184,10 @@ async function processAlerts(
   reading: { ph: number; dissolved_oxygen: number; temperature: number; salinity: number },
   measuredAt: Date
 ) {
-  // 1. Lấy thông tin ao (tên + loài) để sinh cảnh báo có ý nghĩa
+  // 1. Lấy thông tin ao (tên + loài + ngưỡng tùy chỉnh của ao)
   const { data: pondData } = await supabaseServer
     .from('ponds')
-    .select('id, name, code, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+    .select('id, name, code, ph_min, ph_max, do_min, do_max, temp_min, temp_max, salinity_min, salinity_max, species(ph_min, ph_max, do_min, temp_min, temp_max)')
     .eq('id', pondId)
     .single()
 
@@ -176,7 +196,15 @@ async function processAlerts(
   const pondName = pondData.name || pondData.code || pondId
   const species = pondData.species as any ?? null
 
-  const candidates = buildAlertCandidates(reading, species)
+  // Ngưỡng tùy chỉnh của ao (ưu tiên cao nhất)
+  const pondOverrides = {
+    ph: { min: pondData.ph_min, max: pondData.ph_max },
+    do: { min: pondData.do_min, max: pondData.do_max },
+    temperature: { min: pondData.temp_min, max: pondData.temp_max },
+    salinity: { min: pondData.salinity_min, max: pondData.salinity_max },
+  }
+
+  const candidates = buildAlertCandidates(reading, species, pondOverrides)
 
   // 2. Với mỗi loại cảnh báo: xóa bản ghi cũ của cùng ao + cùng loại, rồi tạo mới
   //    (tránh tích lũy hàng chục cảnh báo trùng lặp)

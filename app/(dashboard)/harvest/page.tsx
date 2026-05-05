@@ -25,6 +25,7 @@ export default function HarvestPage() {
     selectedHarvest, newBatch,
     draftCustomerName, setDraftCustomerName,
     draftDeliveryDate, setDraftDeliveryDate,
+    draftUnitPrice, setDraftUnitPrice,
     draftPondId, setDraftPondId,
     draftHarvestDate, setDraftHarvestDate,
     draftWeight, setDraftWeight,
@@ -252,6 +253,16 @@ export default function HarvestPage() {
             <div className="grid gap-2">
               <Label>Ngày giao</Label>
               <DatePicker date={draftDeliveryDate} setDate={setDraftDeliveryDate} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="unitPrice">Giá bán (VNĐ/kg)</Label>
+              <Input
+                id="unitPrice"
+                type="number"
+                placeholder="120000"
+                value={draftUnitPrice}
+                onChange={(e) => setDraftUnitPrice(e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>

@@ -42,6 +42,15 @@ export interface Pond {
   stockingQuantity?: number
   daysInCulture?: number
   createdAt: Date
+  // Custom IoT alert thresholds (overrides species defaults when set)
+  phMin?: number
+  phMax?: number
+  doMin?: number
+  doMax?: number
+  tempMin?: number
+  tempMax?: number
+  salinityMin?: number
+  salinityMax?: number
 }
 
 // Water Parameters
@@ -114,6 +123,7 @@ export interface Batch {
   customerName: string
   deliveryDate: Date
   qrCode: string
+  unitPrice?: number
   createdAt: Date
 }
 

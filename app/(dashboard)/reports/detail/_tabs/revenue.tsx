@@ -8,25 +8,6 @@ import { format } from 'date-fns'
 
 export function RevenueReportTab({ data, year }: { data: any; year: number }) {
   const { harvests, batches, ponds, species } = data
-  const PRICE_PER_KG = 120000
-
-  const chartData = useMemo(() => {
-    const months = Array.from({ length: 12 }, (_, i) => ({
-      name: `Tháng ${i + 1}`,
-      revenue: 0,
-    }))
-
-    harvests.forEach((h: any) => {
-      const date = new Date(h.harvestDate || h.harvest_date)
-      if (date.getFullYear() === year) {
-        const month = date.getMonth()
-        months[month].revenue += (h.totalWeight || h.total_weight || 0) * PRICE_PER_KG
-      }
-    })
-
-    return months
-  }, [harvests, year])
-
   const tableData = useMemo(() => {
     return batches
       .map((b: any) => {
@@ -42,7 +23,8 @@ export function RevenueReportTab({ data, year }: { data: any; year: number }) {
         const pondSpecies = pond ? species.find((s: any) => s.id === pond.speciesId || s.id === pond.species_id) : null
         
         const weight = b.harvest.totalWeight || b.harvest.total_weight || 0
-        const revenue = weight * PRICE_PER_KG
+        const unitPrice = b.unitPrice || b.unit_price || 120000
+        const revenue = weight * unitPrice
 
         return {
           id: b.id,
@@ -53,10 +35,25 @@ export function RevenueReportTab({ data, year }: { data: any; year: number }) {
           speciesName: pondSpecies?.name || 'Unknown',
           weight,
           revenue,
+          harvestDate: new Date(b.harvest.harvestDate || b.harvest.harvest_date)
         }
       })
       .sort((a: any, b: any) => b.deliveryDate.getTime() - a.deliveryDate.getTime())
   }, [batches, harvests, ponds, species, year])
+
+  const chartData = useMemo(() => {
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      name: `Tháng ${i + 1}`,
+      revenue: 0,
+    }))
+
+    tableData.forEach((row: any) => {
+      const month = row.harvestDate.getMonth()
+      months[month].revenue += row.revenue
+    })
+
+    return months
+  }, [tableData])
 
   const topCustomers = useMemo(() => {
     const map = new Map<string, number>()

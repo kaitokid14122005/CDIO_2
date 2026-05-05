@@ -115,11 +115,12 @@ export const ApiService = {
     const current = getPeriodRange(year, quarter)
     const previous = getPreviousPeriod(year, quarter)
 
-    const [harvests, ponds, allFeedLogs, feedTypes] = await Promise.all([
+    const [harvests, ponds, allFeedLogs, feedTypes, batches] = await Promise.all([
       HarvestRepository.findAll(),
       PondRepository.findAll(),
       DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
       MasterDataRepository.findAllFeedTypes(),
+      HarvestRepository.findAllBatches(),
     ])
 
     const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
@@ -169,9 +170,18 @@ export const ApiService = {
     const costCurrent = calculateCOGS(currentHarvests)
     const costPrevious = calculateCOGS(previousHarvests)
 
-    const PRICE_PER_KG = 120000
-    const revenueCurrent = productionCurrent > 0 ? productionCurrent * PRICE_PER_KG : 0
-    const revenuePrevious = productionPrevious > 0 ? productionPrevious * PRICE_PER_KG : 0
+    const calculateRevenue = (harvestList: typeof harvests) => {
+      let totalRev = 0
+      for (const h of harvestList) {
+        const batch = batches.find(b => b.harvestId === h.id)
+        const price = batch?.unitPrice ?? 120000
+        totalRev += (Number.isFinite(h.totalWeight) ? h.totalWeight : 0) * price
+      }
+      return totalRev
+    }
+
+    const revenueCurrent = calculateRevenue(currentHarvests)
+    const revenuePrevious = calculateRevenue(previousHarvests)
 
     const profitCurrent = revenueCurrent - costCurrent
     const profitPrevious = revenuePrevious - costPrevious
@@ -192,11 +202,12 @@ export const ApiService = {
     const quarters: QuarterSelection[] = ['q1', 'q2', 'q3', 'q4']
     const results = []
     
-    const [harvests, ponds, allFeedLogs, feedTypes] = await Promise.all([
+    const [harvests, ponds, allFeedLogs, feedTypes, batches] = await Promise.all([
       HarvestRepository.findAll(),
       PondRepository.findAll(),
       DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
       MasterDataRepository.findAllFeedTypes(),
+      HarvestRepository.findAllBatches(),
     ])
     
     const feedTypeMap = new Map(
@@ -235,15 +246,24 @@ export const ApiService = {
       return totalCost
     }
 
+    const calculateRevenue = (harvestList: typeof harvests) => {
+      let totalRev = 0
+      for (const h of harvestList) {
+        const batch = batches.find(b => b.harvestId === h.id)
+        const price = batch?.unitPrice ?? 120000
+        totalRev += (Number.isFinite(h.totalWeight) ? h.totalWeight : 0) * price
+      }
+      return totalRev
+    }
+
     const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
-    const PRICE_PER_KG = 120000
 
     for (const q of quarters) {
       const range = getPeriodRange(year, q)
       const qHarvests = harvests.filter((h) => withinRange(h.harvestDate, range.start, range.end))
       const productionKg = qHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
       const costVnd = calculateCOGS(qHarvests)
-      const revenueVnd = productionKg > 0 ? productionKg * PRICE_PER_KG : 0
+      const revenueVnd = calculateRevenue(qHarvests)
       const profitVnd = revenueVnd - costVnd
       
       results.push({
@@ -262,6 +282,7 @@ export const ApiService = {
   getPonds: PondRepository.findAll.bind(PondRepository),
   getPondById: PondRepository.findById.bind(PondRepository),
   createPond: PondRepository.create.bind(PondRepository),
+  updatePondThresholds: PondRepository.updateThresholds.bind(PondRepository),
 
   // ---- Water Parameters ----
   getWaterParameters: DiaryRepository.findWaterParameters.bind(DiaryRepository),

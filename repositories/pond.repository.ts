@@ -110,6 +110,45 @@ export const PondRepository = {
       stockingDate: dbPond.stocking_date ? new Date(dbPond.stocking_date) : undefined,
       stockingQuantity: dbPond.stocking_quantity,
       createdAt: new Date(dbPond.created_at),
+      // Custom thresholds
+      phMin: dbPond.ph_min != null ? Number(dbPond.ph_min) : undefined,
+      phMax: dbPond.ph_max != null ? Number(dbPond.ph_max) : undefined,
+      doMin: dbPond.do_min != null ? Number(dbPond.do_min) : undefined,
+      doMax: dbPond.do_max != null ? Number(dbPond.do_max) : undefined,
+      tempMin: dbPond.temp_min != null ? Number(dbPond.temp_min) : undefined,
+      tempMax: dbPond.temp_max != null ? Number(dbPond.temp_max) : undefined,
+      salinityMin: dbPond.salinity_min != null ? Number(dbPond.salinity_min) : undefined,
+      salinityMax: dbPond.salinity_max != null ? Number(dbPond.salinity_max) : undefined,
     }
+  },
+
+  async updateThresholds(
+    pondId: string,
+    thresholds: {
+      phMin?: number | null
+      phMax?: number | null
+      doMin?: number | null
+      doMax?: number | null
+      tempMin?: number | null
+      tempMax?: number | null
+      salinityMin?: number | null
+      salinityMax?: number | null
+    }
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('ponds')
+      .update({
+        ph_min: thresholds.phMin ?? null,
+        ph_max: thresholds.phMax ?? null,
+        do_min: thresholds.doMin ?? null,
+        do_max: thresholds.doMax ?? null,
+        temp_min: thresholds.tempMin ?? null,
+        temp_max: thresholds.tempMax ?? null,
+        salinity_min: thresholds.salinityMin ?? null,
+        salinity_max: thresholds.salinityMax ?? null,
+      })
+      .eq('id', pondId)
+
+    if (error) throw error
   }
 }

@@ -23,6 +23,7 @@ export function useHarvest() {
   const [newBatch, setNewBatch] = useState<Batch | null>(null)
   const [draftCustomerName, setDraftCustomerName] = useState('')
   const [draftDeliveryDate, setDraftDeliveryDate] = useState<Date | undefined>()
+  const [draftUnitPrice, setDraftUnitPrice] = useState<string>('120000')
   
   // Harvest Draft State
   const [draftPondId, setDraftPondId] = useState('')
@@ -60,6 +61,7 @@ export function useHarvest() {
     setSelectedHarvest(harvest)
     setDraftCustomerName('')
     setDraftDeliveryDate(undefined)
+    setDraftUnitPrice('120000')
     setBatchDialogOpen(true)
   }
 
@@ -77,6 +79,7 @@ export function useHarvest() {
         customerName: draftCustomerName.trim() || 'Khách hàng',
         deliveryDate,
         qrCode: getBatchTraceUrl(batchCode),
+        unitPrice: Number(draftUnitPrice) || 120000,
       } as any)
 
       const latestBatches = await ApiService.getBatches()
@@ -85,9 +88,11 @@ export function useHarvest() {
       setNewBatch(created)
       setBatchDialogOpen(false)
       setQrDialogOpen(true)
-    } catch (err) {
-      console.error('Failed to create batch:', err)
-      setError('Không thể tạo lô hàng. Kiểm tra quyền Supabase (RLS/policy) và dữ liệu nhập.')
+    } catch (err: any) {
+      console.error('Failed to create batch (JSON):', JSON.stringify(err, null, 2))
+      console.error('Failed to create batch (raw):', err)
+      const detail = err?.message || err?.details || 'Lỗi không xác định'
+      setError(`Không thể tạo lô hàng: ${detail}`)
     }
   }
 
@@ -129,9 +134,16 @@ export function useHarvest() {
       setDraftSurvivalRate('85')
       setDraftFcr('1.20')
       setDraftQuality('')
-    } catch (err) {
-      console.error('Failed to create harvest:', err)
-      setError('Không thể tạo đợt thu hoạch. Kiểm tra dữ liệu đầu vào.')
+    } catch (err: any) {
+      console.error('Failed to create harvest:', {
+        message: err?.message,
+        code: err?.code,
+        details: err?.details,
+        hint: err?.hint,
+        raw: err,
+      })
+      const detail = err?.message || err?.details || 'Lỗi không xác định'
+      setError(`Không thể tạo đợt thu hoạch: ${detail}`)
     }
   }
 
@@ -150,6 +162,8 @@ export function useHarvest() {
     setDraftCustomerName,
     draftDeliveryDate,
     setDraftDeliveryDate,
+    draftUnitPrice,
+    setDraftUnitPrice,
     
     draftPondId, setDraftPondId,
     draftHarvestDate, setDraftHarvestDate,

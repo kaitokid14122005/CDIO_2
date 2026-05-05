@@ -4,7 +4,7 @@
 // VIEW: Ponds Page with Create Dialog
 // ============================================
 
-import { Search, FileDown, Plus, Loader2 } from 'lucide-react'
+import { Search, FileDown, Plus, Loader2, SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -37,6 +37,19 @@ export default function PondsPage() {
     draftStockingQty, setDraftStockingQty,
     saving, error,
     handleCreatePond,
+    configDialogOpen, setConfigDialogOpen,
+    configPond,
+    cfgPhMin, setCfgPhMin,
+    cfgPhMax, setCfgPhMax,
+    cfgDoMin, setCfgDoMin,
+    cfgDoMax, setCfgDoMax,
+    cfgTempMin, setCfgTempMin,
+    cfgTempMax, setCfgTempMax,
+    cfgSalinityMin, setCfgSalinityMin,
+    cfgSalinityMax, setCfgSalinityMax,
+    savingConfig,
+    handleOpenConfig,
+    handleSaveConfig,
   } = usePonds()
 
   if (loading) {
@@ -225,10 +238,83 @@ export default function PondsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredPonds.map((pond) => (
-            <PondCard key={pond.id} pond={pond} />
+            <div key={pond.id} className="relative group">
+              <PondCard pond={pond} />
+              <button
+                onClick={() => handleOpenConfig(pond)}
+                title="Cấu hình ngưỡng IoT"
+                className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-background/80 border border-border opacity-0 group-hover:opacity-100 transition-opacity hover:bg-muted"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
+              </button>
+            </div>
           ))}
         </div>
       )}
+
+      {/* IoT Threshold Config Dialog */}
+      <Dialog open={configDialogOpen} onOpenChange={setConfigDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-primary" />
+              Cấu hình ngưỡng cảnh báo IoT
+            </DialogTitle>
+            <DialogDescription>
+              Ao: <span className="font-semibold text-foreground">{configPond?.name}</span> — Đặt ngưỡng riêng cho ao này. Để trống để dùng ngưỡng mặc định của loài giống.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">pH tối thiểu</Label>
+                <Input type="number" step="0.1" placeholder="VD: 7.5" value={cfgPhMin} onChange={(e) => setCfgPhMin(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">pH tối đa</Label>
+                <Input type="number" step="0.1" placeholder="VD: 8.5" value={cfgPhMax} onChange={(e) => setCfgPhMax(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">DO tối thiểu (mg/L)</Label>
+                <Input type="number" step="0.1" placeholder="VD: 4.0" value={cfgDoMin} onChange={(e) => setCfgDoMin(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">DO tối đa (mg/L)</Label>
+                <Input type="number" step="0.1" placeholder="VD: 20.0" value={cfgDoMax} onChange={(e) => setCfgDoMax(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">Nhiệt độ tối thiểu (°C)</Label>
+                <Input type="number" step="0.5" placeholder="VD: 25.0" value={cfgTempMin} onChange={(e) => setCfgTempMin(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">Nhiệt độ tối đa (°C)</Label>
+                <Input type="number" step="0.5" placeholder="VD: 32.0" value={cfgTempMax} onChange={(e) => setCfgTempMax(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">Độ mặn tối thiểu (ppt)</Label>
+                <Input type="number" step="0.5" placeholder="VD: 5.0" value={cfgSalinityMin} onChange={(e) => setCfgSalinityMin(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium text-muted-foreground">Độ mặn tối đa (ppt)</Label>
+                <Input type="number" step="0.5" placeholder="VD: 25.0" value={cfgSalinityMax} onChange={(e) => setCfgSalinityMax(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfigDialogOpen(false)}>Hủy</Button>
+            <Button onClick={handleSaveConfig} disabled={savingConfig}>
+              {savingConfig && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {savingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -88,38 +88,40 @@ function CameraScanner({ onResult }: QrScannerProps) {
 
     scanner.render(
       (decodedText) => {
-        // Chỉ xử lý lần đầu tiên quét được
         if (doneRef.current) return
         doneRef.current = true
 
         const code = extractCodeFromQrPayload(decodedText)
         if (!code) {
-          doneRef.current = false // reset để thử lại
+          doneRef.current = false
           return
         }
 
         setScanning(false)
 
-        // Gọi ngay onResult để tránh bị treo nếu clear() mất thời gian
-        onResultRef.current(code)
+        // 1. Dừng quét bằng pause để frame dừng ngay lập tức
+        try {
+          if (typeof scanner.pause === 'function') scanner.pause(true)
+        } catch { /* ignore */ }
 
-        // Dừng scanner ngầm
-        setTimeout(() => {
-          try {
-            scanner.clear().catch(() => undefined)
-          } catch {
-            // ignore
-          }
-        }, 100)
+        // 2. Chờ clear() hoàn tất TRƯỚC KHI gọi onResult để tránh unmount DOM khi đang dọn dẹp camera
+        scanner.clear()
+          .then(() => {
+            onResultRef.current(code)
+          })
+          .catch(() => {
+            onResultRef.current(code)
+          })
       },
-      // Bỏ qua lỗi quét không decode được
       () => undefined
     )
 
     return () => {
       // Cleanup: dừng camera khi unmount
-      if (!doneRef.current) {
-        scanner.clear().catch(() => undefined)
+      if (scannerRef.current) {
+        try {
+          scannerRef.current.clear().catch(() => undefined)
+        } catch { /* ignore */ }
       }
     }
   }, []) // chỉ chạy 1 lần khi mount

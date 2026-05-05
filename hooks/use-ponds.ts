@@ -40,6 +40,19 @@ export function usePonds() {
   const [draftStockingQty, setDraftStockingQty] = useState('')
   const [saving, setSaving] = useState(false)
 
+  // IoT Threshold Config state
+  const [configDialogOpen, setConfigDialogOpen] = useState(false)
+  const [configPond, setConfigPond] = useState<Pond | null>(null)
+  const [cfgPhMin, setCfgPhMin] = useState('')
+  const [cfgPhMax, setCfgPhMax] = useState('')
+  const [cfgDoMin, setCfgDoMin] = useState('')
+  const [cfgDoMax, setCfgDoMax] = useState('')
+  const [cfgTempMin, setCfgTempMin] = useState('')
+  const [cfgTempMax, setCfgTempMax] = useState('')
+  const [cfgSalinityMin, setCfgSalinityMin] = useState('')
+  const [cfgSalinityMax, setCfgSalinityMax] = useState('')
+  const [savingConfig, setSavingConfig] = useState(false)
+
   useEffect(() => {
     async function loadPonds() {
       try {
@@ -142,6 +155,45 @@ export function usePonds() {
     }
   }
 
+  const handleOpenConfig = (pond: Pond) => {
+    setConfigPond(pond)
+    setCfgPhMin(pond.phMin != null ? String(pond.phMin) : '')
+    setCfgPhMax(pond.phMax != null ? String(pond.phMax) : '')
+    setCfgDoMin(pond.doMin != null ? String(pond.doMin) : '')
+    setCfgDoMax(pond.doMax != null ? String(pond.doMax) : '')
+    setCfgTempMin(pond.tempMin != null ? String(pond.tempMin) : '')
+    setCfgTempMax(pond.tempMax != null ? String(pond.tempMax) : '')
+    setCfgSalinityMin(pond.salinityMin != null ? String(pond.salinityMin) : '')
+    setCfgSalinityMax(pond.salinityMax != null ? String(pond.salinityMax) : '')
+    setConfigDialogOpen(true)
+  }
+
+  const handleSaveConfig = async () => {
+    if (!configPond?.id) return
+    try {
+      setSavingConfig(true)
+      setError(null)
+      await ApiService.updatePondThresholds(configPond.id, {
+        phMin: cfgPhMin !== '' ? Number(cfgPhMin) : null,
+        phMax: cfgPhMax !== '' ? Number(cfgPhMax) : null,
+        doMin: cfgDoMin !== '' ? Number(cfgDoMin) : null,
+        doMax: cfgDoMax !== '' ? Number(cfgDoMax) : null,
+        tempMin: cfgTempMin !== '' ? Number(cfgTempMin) : null,
+        tempMax: cfgTempMax !== '' ? Number(cfgTempMax) : null,
+        salinityMin: cfgSalinityMin !== '' ? Number(cfgSalinityMin) : null,
+        salinityMax: cfgSalinityMax !== '' ? Number(cfgSalinityMax) : null,
+      })
+      const latest = await ApiService.getPonds()
+      setPonds(latest)
+      setConfigDialogOpen(false)
+    } catch (err) {
+      console.error('Failed to save thresholds:', err)
+      setError('Không thể lưu cấu hình ngưỡng. Thử lại sau.')
+    } finally {
+      setSavingConfig(false)
+    }
+  }
+
   return {
     loading,
     error,
@@ -165,5 +217,19 @@ export function usePonds() {
     draftStockingQty, setDraftStockingQty,
     saving,
     handleCreatePond,
+    // IoT Config
+    configDialogOpen, setConfigDialogOpen,
+    configPond,
+    cfgPhMin, setCfgPhMin,
+    cfgPhMax, setCfgPhMax,
+    cfgDoMin, setCfgDoMin,
+    cfgDoMax, setCfgDoMax,
+    cfgTempMin, setCfgTempMin,
+    cfgTempMax, setCfgTempMax,
+    cfgSalinityMin, setCfgSalinityMin,
+    cfgSalinityMax, setCfgSalinityMax,
+    savingConfig,
+    handleOpenConfig,
+    handleSaveConfig,
   }
 }
