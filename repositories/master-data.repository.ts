@@ -14,17 +14,62 @@ export const MasterDataRepository = {
       .order('name')
 
     if (error) throw error
-    return (data || []).map((dbSpecies: any) => ({
-      id: dbSpecies.id,
-      name: dbSpecies.name,
-      scientificName: dbSpecies.scientific_name,
-      phMin: dbSpecies.ph_min,
-      phMax: dbSpecies.ph_max,
-      doMin: dbSpecies.do_min,
-      tempMin: dbSpecies.temp_min,
-      tempMax: dbSpecies.temp_max,
-      createdAt: new Date(dbSpecies.created_at),
-    }))
+
+    // Deduplicate by name (keep first occurrence)
+    const seen = new Set<string>()
+    return (data || [])
+      .map((dbSpecies: any) => ({
+        id: dbSpecies.id,
+        name: dbSpecies.name,
+        scientificName: dbSpecies.scientific_name,
+        phMin: dbSpecies.ph_min,
+        phMax: dbSpecies.ph_max,
+        doMin: dbSpecies.do_min,
+        tempMin: dbSpecies.temp_min,
+        tempMax: dbSpecies.temp_max,
+        createdAt: new Date(dbSpecies.created_at),
+      }))
+      .filter((s) => {
+        const key = s.name.toLowerCase().trim()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+  },
+
+  async createSpecies(
+    name: string,
+    phMin: number = 7.0,
+    phMax: number = 9.0,
+    doMin: number = 3.0,
+    tempMin: number = 24.0,
+    tempMax: number = 34.0
+  ): Promise<Species> {
+    const { data, error } = await supabase
+      .from('species')
+      .insert({
+        name: name.trim(),
+        ph_min: phMin,
+        ph_max: phMax,
+        do_min: doMin,
+        temp_min: tempMin,
+        temp_max: tempMax,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      name: data.name,
+      scientificName: data.scientific_name,
+      phMin: data.ph_min,
+      phMax: data.ph_max,
+      doMin: data.do_min,
+      tempMin: data.temp_min,
+      tempMax: data.temp_max,
+      createdAt: new Date(data.created_at),
+    }
   },
 
   async findSpeciesById(id: string): Promise<Species | undefined> {
@@ -101,5 +146,74 @@ export const MasterDataRepository = {
       withdrawalPeriod: dbMed.withdrawal_period,
       createdAt: new Date(dbMed.created_at),
     }))
+  },
+
+  async createSupplier(name: string, type: string, phone?: string, address?: string): Promise<Supplier> {
+    const { data, error } = await supabase
+      .from('suppliers')
+      .insert({
+        name: name.trim(),
+        type: type.trim(),
+        phone: phone?.trim() || null,
+        address: address?.trim() || null,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      name: data.name,
+      type: data.type,
+      phone: data.phone,
+      address: data.address,
+      createdAt: new Date(data.created_at),
+    }
+  },
+
+  async createFeedType(name: string, brand?: string, protein?: number, price?: number): Promise<FeedType> {
+    const { data, error } = await supabase
+      .from('feed_types')
+      .insert({
+        name: name.trim(),
+        brand: brand?.trim() || null,
+        protein: protein || null,
+        price: price || null,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      name: data.name,
+      brand: data.brand,
+      protein: data.protein,
+      price: data.price,
+      createdAt: new Date(data.created_at),
+    }
+  },
+
+  async createMedicine(name: string, type: string, usage?: string, withdrawalPeriod?: number): Promise<Medicine> {
+    const { data, error } = await supabase
+      .from('medicines')
+      .insert({
+        name: name.trim(),
+        type: type.trim(),
+        usage: usage?.trim() || null,
+        withdrawal_period: withdrawalPeriod || null,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      name: data.name,
+      type: data.type,
+      usage: data.usage,
+      withdrawalPeriod: data.withdrawal_period,
+      createdAt: new Date(data.created_at),
+    }
   },
 }

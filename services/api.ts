@@ -13,6 +13,7 @@ import { DiaryRepository } from '@/repositories/diary.repository'
 import { HarvestRepository } from '@/repositories/harvest.repository'
 import { AlertRepository } from '@/repositories/alert.repository'
 import { MasterDataRepository } from '@/repositories/master-data.repository'
+import { InventoryRepository } from '@/repositories/inventory.repository'
 
 export type QuarterSelection = 'q1' | 'q2' | 'q3' | 'q4' | 'all'
 export type ReportOverview = {
@@ -71,9 +72,31 @@ export const ApiService = {
       HarvestRepository.findBatchesForKpi(),
     ])
 
-    const monthlyProduction = harvests
-      .filter((h) => h.harvestDate.getFullYear() === year && h.harvestDate.getMonth() === month)
-      .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+    const currentMonthHarvests = harvests.filter(
+      (h) => h.harvestDate.getFullYear() === year && h.harvestDate.getMonth() === month
+    )
+    const monthlyProduction = currentMonthHarvests.reduce(
+      (sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0
+    )
+
+    // Calculate previous month's production
+    const prevMonthDate = new Date(year, month - 1, 1)
+    const prevMonth = prevMonthDate.getMonth()
+    const prevYear = prevMonthDate.getFullYear()
+    
+    const prevMonthHarvests = harvests.filter(
+      (h) => h.harvestDate.getFullYear() === prevYear && h.harvestDate.getMonth() === prevMonth
+    )
+    const prevMonthlyProduction = prevMonthHarvests.reduce(
+      (sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0
+    )
+
+    let productionChangePct = 0
+    if (prevMonthlyProduction > 0) {
+      productionChangePct = ((monthlyProduction - prevMonthlyProduction) / prevMonthlyProduction) * 100
+    } else if (monthlyProduction > 0) {
+      productionChangePct = 100 // if prev was 0 and now we have something
+    }
 
     // QR image is generated dynamically from batch code in UI,
     // so "untraced" should only mean missing trace timeline data.
@@ -83,6 +106,7 @@ export const ApiService = {
       totalActivePonds: ponds.filter((p) => p.status === 'active').length,
       warningPonds: alerts.length,
       monthlyProduction,
+      productionChangePct,
       untracedBatches,
     }
   },
@@ -91,63 +115,76 @@ export const ApiService = {
     const current = getPeriodRange(year, quarter)
     const previous = getPreviousPeriod(year, quarter)
 
-    const [harvests, feedLogsCurrent, feedLogsPrevious, feedTypes] = await Promise.all([
+    const [harvests, ponds, allFeedLogs, feedTypes, batches] = await Promise.all([
       HarvestRepository.findAll(),
-      DiaryRepository.findFeedingLogsByRange(current.start, current.end),
-      DiaryRepository.findFeedingLogsByRange(previous.start, previous.end),
+      PondRepository.findAll(),
+      DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
       MasterDataRepository.findAllFeedTypes(),
+      HarvestRepository.findAllBatches(),
     ])
 
     const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
 
-    const productionCurrent = harvests
-      .filter((h) => withinRange(h.harvestDate, current.start, current.end))
-      .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+    const currentHarvests = harvests.filter((h) => withinRange(h.harvestDate, current.start, current.end))
+    const previousHarvests = harvests.filter((h) => withinRange(h.harvestDate, previous.start, previous.end))
 
-    const productionPrevious = harvests
-      .filter((h) => withinRange(h.harvestDate, previous.start, previous.end))
-      .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
-
-    const knownPrices = feedTypes
-      .map((f) => Number(f.price))
-      .filter((price) => Number.isFinite(price) && price > 0)
-    const avgFeedPrice =
-      knownPrices.length > 0
-        ? knownPrices.reduce((sum, value) => sum + value, 0) / knownPrices.length
-        : 0
+    const productionCurrent = currentHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+    const productionPrevious = previousHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
 
     const feedTypeMap = new Map(
       feedTypes.map((f) => [normalizeText(f.name), Number(f.price) || 0] as const)
     )
+    const knownPrices = Array.from(feedTypeMap.values()).filter((p) => p > 0)
+    const avgFeedPrice = knownPrices.length > 0 ? knownPrices.reduce((a, b) => a + b, 0) / knownPrices.length : 0
 
-    const estimateFeedCost = (
-      logs: Awaited<ReturnType<typeof DiaryRepository.findFeedingLogsByRange>>
-    ) =>
-      logs.reduce((sum, log) => {
-        const normalizedName = normalizeText(log.feedType || '')
-        let price = feedTypeMap.get(normalizedName)
+    const calculateCOGS = (harvestList: typeof harvests) => {
+      let totalCost = 0
+      for (const h of harvestList) {
+        const pond = ponds.find((p) => p.id === h.pondId)
+        if (!pond || !pond.stockingDate) continue
+        
+        const logs = allFeedLogs.filter(
+          (log) => log.pondId === pond.id && log.loggedAt >= pond.stockingDate! && log.loggedAt <= h.harvestDate
+        )
 
-        if (!price && normalizedName) {
-          for (const [feedName, candidatePrice] of feedTypeMap.entries()) {
-            if (feedName.includes(normalizedName) || normalizedName.includes(feedName)) {
-              price = candidatePrice
-              break
+        const pondCost = logs.reduce((sum, log) => {
+          const normalizedName = normalizeText(log.feedType || '')
+          let price = feedTypeMap.get(normalizedName)
+          if (!price && normalizedName) {
+            for (const [feedName, candidatePrice] of feedTypeMap.entries()) {
+              if (feedName.includes(normalizedName) || normalizedName.includes(feedName)) {
+                price = candidatePrice
+                break
+              }
             }
           }
-        }
+          const unitPrice = price && price > 0 ? price : avgFeedPrice
+          return sum + (Number(log.amount) || 0) * (Number(unitPrice) || 0)
+        }, 0)
+        
+        totalCost += pondCost
+      }
+      return totalCost
+    }
 
-        const unitPrice = price && price > 0 ? price : avgFeedPrice
-        return sum + (Number(log.amount) || 0) * (Number(unitPrice) || 0)
-      }, 0)
+    const costCurrent = calculateCOGS(currentHarvests)
+    const costPrevious = calculateCOGS(previousHarvests)
 
-    const costCurrent = estimateFeedCost(feedLogsCurrent)
-    const costPrevious = estimateFeedCost(feedLogsPrevious)
+    const calculateRevenue = (harvestList: typeof harvests) => {
+      let totalRev = 0
+      for (const h of harvestList) {
+        const batch = batches.find(b => b.harvestId === h.id)
+        const price = batch?.unitPrice ?? 120000
+        totalRev += (Number.isFinite(h.totalWeight) ? h.totalWeight : 0) * price
+      }
+      return totalRev
+    }
 
-    // No explicit revenue schema in current Supabase yet.
-    const revenueCurrent: number | null = null
-    const revenuePrevious: number | null = null
-    const profitCurrent = revenueCurrent == null ? null : revenueCurrent - costCurrent
-    const profitPrevious = revenuePrevious == null ? null : revenuePrevious - costPrevious
+    const revenueCurrent = calculateRevenue(currentHarvests)
+    const revenuePrevious = calculateRevenue(previousHarvests)
+
+    const profitCurrent = revenueCurrent - costCurrent
+    const profitPrevious = revenuePrevious - costPrevious
 
     return {
       productionKg: productionCurrent,
@@ -155,22 +192,97 @@ export const ApiService = {
       costVnd: costCurrent,
       costChangePct: percentChange(costCurrent, costPrevious),
       revenueVnd: revenueCurrent,
-      revenueChangePct:
-        revenueCurrent == null || revenuePrevious == null
-          ? null
-          : percentChange(revenueCurrent, revenuePrevious),
+      revenueChangePct: percentChange(revenueCurrent, revenuePrevious),
       profitVnd: profitCurrent,
-      profitChangePct:
-        profitCurrent == null || profitPrevious == null
-          ? null
-          : percentChange(profitCurrent, profitPrevious),
+      profitChangePct: percentChange(profitCurrent, profitPrevious),
     }
+  },
+
+  async getYearlyReportSummary(year: number) {
+    const quarters: QuarterSelection[] = ['q1', 'q2', 'q3', 'q4']
+    const results = []
+    
+    const [harvests, ponds, allFeedLogs, feedTypes, batches] = await Promise.all([
+      HarvestRepository.findAll(),
+      PondRepository.findAll(),
+      DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
+      MasterDataRepository.findAllFeedTypes(),
+      HarvestRepository.findAllBatches(),
+    ])
+    
+    const feedTypeMap = new Map(
+      feedTypes.map((f) => [normalizeText(f.name), Number(f.price) || 0] as const)
+    )
+    const knownPrices = Array.from(feedTypeMap.values()).filter((p) => p > 0)
+    const avgFeedPrice = knownPrices.length > 0 ? knownPrices.reduce((a, b) => a + b, 0) / knownPrices.length : 0
+
+    const calculateCOGS = (harvestList: typeof harvests) => {
+      let totalCost = 0
+      for (const h of harvestList) {
+        const pond = ponds.find((p) => p.id === h.pondId)
+        if (!pond || !pond.stockingDate) continue
+        
+        const logs = allFeedLogs.filter(
+          (log) => log.pondId === pond.id && log.loggedAt >= pond.stockingDate! && log.loggedAt <= h.harvestDate
+        )
+
+        const pondCost = logs.reduce((sum, log) => {
+          const normalizedName = normalizeText(log.feedType || '')
+          let price = feedTypeMap.get(normalizedName)
+          if (!price && normalizedName) {
+            for (const [feedName, candidatePrice] of feedTypeMap.entries()) {
+              if (feedName.includes(normalizedName) || normalizedName.includes(feedName)) {
+                price = candidatePrice
+                break
+              }
+            }
+          }
+          const unitPrice = price && price > 0 ? price : avgFeedPrice
+          return sum + (Number(log.amount) || 0) * (Number(unitPrice) || 0)
+        }, 0)
+        
+        totalCost += pondCost
+      }
+      return totalCost
+    }
+
+    const calculateRevenue = (harvestList: typeof harvests) => {
+      let totalRev = 0
+      for (const h of harvestList) {
+        const batch = batches.find(b => b.harvestId === h.id)
+        const price = batch?.unitPrice ?? 120000
+        totalRev += (Number.isFinite(h.totalWeight) ? h.totalWeight : 0) * price
+      }
+      return totalRev
+    }
+
+    const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
+
+    for (const q of quarters) {
+      const range = getPeriodRange(year, q)
+      const qHarvests = harvests.filter((h) => withinRange(h.harvestDate, range.start, range.end))
+      const productionKg = qHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+      const costVnd = calculateCOGS(qHarvests)
+      const revenueVnd = calculateRevenue(qHarvests)
+      const profitVnd = revenueVnd - costVnd
+      
+      results.push({
+        quarter: q,
+        productionKg,
+        revenueVnd,
+        costVnd,
+        profitVnd
+      })
+    }
+    
+    return results
   },
 
   // ---- Ponds ----
   getPonds: PondRepository.findAll.bind(PondRepository),
   getPondById: PondRepository.findById.bind(PondRepository),
   createPond: PondRepository.create.bind(PondRepository),
+  updatePondThresholds: PondRepository.updateThresholds.bind(PondRepository),
 
   // ---- Water Parameters ----
   getWaterParameters: DiaryRepository.findWaterParameters.bind(DiaryRepository),
@@ -251,32 +363,80 @@ export const ApiService = {
   getAlerts: AlertRepository.findAll.bind(AlertRepository),
 
   // ---- Chart Data (Business Logic: transform data) ----
+  // ---- Chart Data: From real harvest data ----
   async getProductionChartData(): Promise<ChartDataPoint[]> {
-    // TODO: tính từ harvest data thực tế
-    return [
-      { date: '11/2024', value: 8500, label: 'Tháng 11' },
-      { date: '12/2024', value: 9200, label: 'Tháng 12' },
-      { date: '01/2025', value: 8800, label: 'Tháng 1' },
-      { date: '02/2025', value: 9800, label: 'Tháng 2' },
-      { date: '03/2025', value: 10200, label: 'Tháng 3' },
-      { date: '04/2025', value: 10500, label: 'Tháng 4' },
-    ]
+    const harvests = await HarvestRepository.findAll()
+    const now = new Date()
+    const year = now.getFullYear()
+
+    // Build 6 most recent months
+    const months: ChartDataPoint[] = []
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(year, now.getMonth() - i, 1)
+      const m = d.getMonth()
+      const y = d.getFullYear()
+      const label = `${String(m + 1).padStart(2, '0')}/${y}`
+
+      const totalKg = harvests
+        .filter((h) => h.harvestDate.getFullYear() === y && h.harvestDate.getMonth() === m)
+        .reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
+
+      months.push({ date: label, value: totalKg, label: `Tháng ${m + 1}` })
+    }
+    return months
   },
 
   async getFeedCostChartData(): Promise<ChartDataPoint[]> {
-    return [
-      { date: '11/2024', value: 125000000 },
-      { date: '12/2024', value: 138000000 },
-      { date: '01/2025', value: 142000000 },
-      { date: '02/2025', value: 135000000 },
-      { date: '03/2025', value: 148000000 },
-      { date: '04/2025', value: 155000000 },
-    ]
+    const [feedLogs, feedTypes] = await Promise.all([
+      DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
+      MasterDataRepository.findAllFeedTypes(),
+    ])
+
+    const feedTypeMap = new Map<string, number>(
+      feedTypes.map((f) => [normalizeText(f.name), Number(f.price) || 0])
+    )
+    const knownPrices = Array.from(feedTypeMap.values()).filter((p) => p > 0)
+    const avgFeedPrice = knownPrices.length > 0 ? knownPrices.reduce((a, b) => a + b, 0) / knownPrices.length : 0
+
+    const now = new Date()
+    const year = now.getFullYear()
+
+    const months: ChartDataPoint[] = []
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(year, now.getMonth() - i, 1)
+      const m = d.getMonth()
+      const y = d.getFullYear()
+      const label = `${String(m + 1).padStart(2, '0')}/${y}`
+
+      const monthStart = new Date(y, m, 1)
+      const monthEnd = new Date(y, m + 1, 1)
+
+      const cost = feedLogs
+        .filter((log) => {
+          const at = new Date(log.loggedAt)
+          return at >= monthStart && at < monthEnd
+        })
+        .reduce((sum, log) => {
+          const price = feedTypeMap.get(normalizeText(log.feedType || '')) ?? avgFeedPrice
+          return sum + (Number(log.amount) || 0) * price
+        }, 0)
+
+      months.push({ date: label, value: cost, label: `Tháng ${m + 1}` })
+    }
+    return months
   },
 
   // ---- Master Data ----
   getSpecies: MasterDataRepository.findAllSpecies.bind(MasterDataRepository),
+  createSpecies: MasterDataRepository.createSpecies.bind(MasterDataRepository),
   getSuppliers: MasterDataRepository.findAllSuppliers.bind(MasterDataRepository),
+  createSupplier: MasterDataRepository.createSupplier.bind(MasterDataRepository),
   getFeedTypes: MasterDataRepository.findAllFeedTypes.bind(MasterDataRepository),
+  createFeedType: MasterDataRepository.createFeedType.bind(MasterDataRepository),
   getMedicines: MasterDataRepository.findAllMedicines.bind(MasterDataRepository),
+  createMedicine: MasterDataRepository.createMedicine.bind(MasterDataRepository),
+
+  // ---- Inventory ----
+  getInventoryTransactions: InventoryRepository.findAll.bind(InventoryRepository),
 }
+

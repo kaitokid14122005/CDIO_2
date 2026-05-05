@@ -41,6 +41,21 @@ export default function LoginPage() {
     e.preventDefault()
     try {
       setLoading(true)
+
+
+      //  LOGIN (Dành cho báo cáo/demo không cần Database)
+      if (authMethod === 'email' && email === 'admin@aquatrace.com' && password === 'admin123') {
+        toast.success('Đăng nhập thành công (Tài khoản Demo)!')
+        router.replace('/dashboard')
+        return
+      }
+      if (authMethod === 'phone' && phone === '0123456789' && password === 'admin123') {
+        toast.success('Đăng nhập thành công (Tài khoản Demo)!')
+        router.replace('/dashboard')
+        return
+      }
+
+
       let result
       if (authMethod === 'email') {
         result = await AuthService.signInWithEmail(email, password)

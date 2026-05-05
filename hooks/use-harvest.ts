@@ -22,7 +22,18 @@ export function useHarvest() {
   const [selectedHarvest, setSelectedHarvest] = useState<Harvest | null>(null)
   const [newBatch, setNewBatch] = useState<Batch | null>(null)
   const [draftCustomerName, setDraftCustomerName] = useState('')
-  const [draftDeliveryDate, setDraftDeliveryDate] = useState<string>('')
+  const [draftDeliveryDate, setDraftDeliveryDate] = useState<Date | undefined>()
+  const [draftUnitPrice, setDraftUnitPrice] = useState<string>('120000')
+  
+  // Harvest Draft State
+  const [draftPondId, setDraftPondId] = useState('')
+  const [draftHarvestDate, setDraftHarvestDate] = useState<Date | undefined>()
+  const [draftWeight, setDraftWeight] = useState<string>('')
+  const [draftSize, setDraftSize] = useState<string>('')
+  const [draftSurvivalRate, setDraftSurvivalRate] = useState<string>('85')
+  const [draftFcr, setDraftFcr] = useState<string>('1.20')
+  const [draftQuality, setDraftQuality] = useState<string>('')
+  
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -49,7 +60,8 @@ export function useHarvest() {
   const handleOpenBatchDialog = (harvest: Harvest) => {
     setSelectedHarvest(harvest)
     setDraftCustomerName('')
-    setDraftDeliveryDate('')
+    setDraftDeliveryDate(undefined)
+    setDraftUnitPrice('120000')
     setBatchDialogOpen(true)
   }
 
@@ -59,7 +71,7 @@ export function useHarvest() {
     try {
       setError(null)
       const batchCode = generateBatchCode()
-      const deliveryDate = draftDeliveryDate ? new Date(draftDeliveryDate) : new Date()
+      const deliveryDate = draftDeliveryDate || new Date()
 
       const created = await ApiService.createBatch({
         harvestId: selectedHarvest.id,
@@ -67,6 +79,7 @@ export function useHarvest() {
         customerName: draftCustomerName.trim() || 'Khách hàng',
         deliveryDate,
         qrCode: getBatchTraceUrl(batchCode),
+        unitPrice: Number(draftUnitPrice) || 120000,
       } as any)
 
       const latestBatches = await ApiService.getBatches()
@@ -75,9 +88,62 @@ export function useHarvest() {
       setNewBatch(created)
       setBatchDialogOpen(false)
       setQrDialogOpen(true)
-    } catch (err) {
-      console.error('Failed to create batch:', err)
-      setError('Không thể tạo lô hàng. Kiểm tra quyền Supabase (RLS/policy) và dữ liệu nhập.')
+    } catch (err: any) {
+      console.error('Failed to create batch (JSON):', JSON.stringify(err, null, 2))
+      console.error('Failed to create batch (raw):', err)
+      const detail = err?.message || err?.details || 'Lỗi không xác định'
+      setError(`Không thể tạo lô hàng: ${detail}`)
+    }
+  }
+
+  const handleCreateHarvest = async () => {
+    if (!draftPondId || !draftHarvestDate || !draftWeight) {
+      setError('Vui lòng nhập đầy đủ Ao, Ngày thu và Khối lượng')
+      return
+    }
+
+    try {
+      setError(null)
+      const harvestDate = draftHarvestDate || new Date()
+      
+      // Calculate mock FCR and Survival Rate if not provided
+      const weight = Number(draftWeight) || 0
+      const size = Number(draftSize) || 30
+      
+      await ApiService.createHarvest({
+        pondId: draftPondId,
+        harvestDate,
+        totalWeight: weight,
+        averageSize: size,
+        survivalRate: Number(draftSurvivalRate) || 85,
+        fcr: Number(draftFcr) || 1.2,
+        qualityNotes: draftQuality,
+      } as any)
+
+      // Refresh list
+      const latestHarvests = await ApiService.getHarvests()
+      setHarvests(latestHarvests)
+      
+      setHarvestDialogOpen(false)
+      
+      // Reset form
+      setDraftPondId('')
+      setDraftHarvestDate(undefined)
+      setDraftWeight('')
+      setDraftSize('')
+      setDraftSurvivalRate('85')
+      setDraftFcr('1.20')
+      setDraftQuality('')
+    } catch (err: any) {
+      console.error('Failed to create harvest:', {
+        message: err?.message,
+        code: err?.code,
+        details: err?.details,
+        hint: err?.hint,
+        raw: err,
+      })
+      const detail = err?.message || err?.details || 'Lỗi không xác định'
+      setError(`Không thể tạo đợt thu hoạch: ${detail}`)
     }
   }
 
@@ -96,6 +162,17 @@ export function useHarvest() {
     setDraftCustomerName,
     draftDeliveryDate,
     setDraftDeliveryDate,
+    draftUnitPrice,
+    setDraftUnitPrice,
+    
+    draftPondId, setDraftPondId,
+    draftHarvestDate, setDraftHarvestDate,
+    draftWeight, setDraftWeight,
+    draftSize, setDraftSize,
+    draftSurvivalRate, setDraftSurvivalRate,
+    draftFcr, setDraftFcr,
+    draftQuality, setDraftQuality,
+
     harvestDialogOpen,
     setHarvestDialogOpen,
     batchDialogOpen,
@@ -104,6 +181,7 @@ export function useHarvest() {
     setQrDialogOpen,
     handleOpenBatchDialog,
     handleCreateBatch,
+    handleCreateHarvest,
     handleExportHarvests,
     handleExportBatches,
   }

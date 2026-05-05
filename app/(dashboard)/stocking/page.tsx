@@ -3,19 +3,24 @@
 import { useEffect, useState } from 'react'
 import { Plus, FileDown, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { formatDate } from '@/lib/formatters'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog'
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { PondRepository } from '@/repositories/pond.repository'
-import type { Pond } from '@/models/types'
+import { ApiService } from '@/services/api'
+import type { Pond, Species } from '@/models/types'
+import { DatePicker } from '@/components/ui/date-picker'
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'Đang nuôi',
@@ -35,24 +40,90 @@ const STATUS_CLASS: Record<string, string> = {
 
 export default function StockingPage() {
   const [ponds, setPonds] = useState<Pond[]>([])
+  const [allPonds, setAllPonds] = useState<Pond[]>([]) // all ponds (including resting/cleaning) for stocking
+  const [species, setSpecies] = useState<Species[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  // Draft state for stocking form
+  const [draftPondId, setDraftPondId] = useState('')
+  const [draftSpeciesId, setDraftSpeciesId] = useState('')
+  const [draftStockingDate, setDraftStockingDate] = useState<Date | undefined>()
+  const [draftQuantity, setDraftQuantity] = useState('')
+  const [draftSupplier, setDraftSupplier] = useState('')
 
   useEffect(() => {
-    async function loadPonds() {
+    async function loadData() {
       try {
-        // Lấy tất cả ao có trạng thái active hoặc warning (đang nuôi)
-        const data = await PondRepository.findActive()
-        setPonds(data)
+        const [activePonds, allPondsData, speciesData] = await Promise.all([
+          PondRepository.findActive(),
+          ApiService.getPonds(),
+          ApiService.getSpecies(),
+        ])
+        setPonds(activePonds)
+        setAllPonds(allPondsData)
+        setSpecies(speciesData)
       } catch (err) {
-        console.error('Failed to load ponds:', err)
+        console.error('Failed to load data:', err)
         setError('Không thể tải dữ liệu lô giống')
       } finally {
         setLoading(false)
       }
     }
-    loadPonds()
+    loadData()
   }, [])
+
+  const handleCreateStocking = async () => {
+    if (!draftPondId || !draftSpeciesId || !draftStockingDate || !draftQuantity) {
+      setError('Vui lòng nhập đầy đủ Ao, Loại giống, Ngày thả và Số lượng')
+      return
+    }
+    try {
+      setSaving(true)
+      setError(null)
+
+      // Update the pond's stocking info + change status to active
+      const { supabase } = await import('@/lib/supabase')
+      const { error: updateError } = await supabase
+        .from('ponds')
+        .update({
+          species_id: draftSpeciesId,
+          stocking_date: draftStockingDate,
+          stocking_quantity: Number(draftQuantity),
+          status: 'active',
+        })
+        .eq('id', draftPondId)
+
+      if (updateError) throw updateError
+
+      // Refresh list
+      const [updatedActive, updatedAll] = await Promise.all([
+        PondRepository.findActive(),
+        ApiService.getPonds(),
+      ])
+      setPonds(updatedActive)
+      setAllPonds(updatedAll)
+
+      setDialogOpen(false)
+      setDraftPondId('')
+      setDraftSpeciesId('')
+      setDraftStockingDate(undefined)
+      setDraftQuantity('')
+      setDraftSupplier('')
+    } catch (err) {
+      console.error('Failed to create stocking:', err)
+      setError('Không thể tạo lô giống. Kiểm tra lại dữ liệu.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Ponds available for new stocking (not currently active)
+  const availableForStocking = allPonds.filter(
+    (p) => p.status === 'resting' || p.status === 'cleaning'
+  )
 
   return (
     <div className="space-y-6">
@@ -68,10 +139,108 @@ export default function StockingPage() {
             <FileDown className="mr-2 h-4 w-4" />
             Xuất Excel
           </Button>
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Tạo lô giống
-          </Button>
+
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Tạo lô giống
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Tạo lô giống mới</DialogTitle>
+                <DialogDescription>
+                  Thả giống mới vào ao đang trống (Nghỉ / Vệ sinh)
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label>Chọn ao *</Label>
+                  <Select value={draftPondId} onValueChange={setDraftPondId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn ao cần thả giống" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableForStocking.length === 0 ? (
+                        <SelectItem value="none" disabled>
+                          Không có ao trống (cần ao Nghỉ hoặc Vệ sinh)
+                        </SelectItem>
+                      ) : (
+                        availableForStocking.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name} — {STATUS_LABEL[p.status]}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {availableForStocking.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Chỉ có thể thả giống vào ao đang ở trạng thái "Đang nghỉ" hoặc "Đang vệ sinh".
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-2">
+                  <Label>Loại giống *</Label>
+                  <Select value={draftSpeciesId} onValueChange={setDraftSpeciesId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn loại giống" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {species.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label>Ngày thả *</Label>
+                    <DatePicker date={draftStockingDate} setDate={setDraftStockingDate} />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="stocking-qty">Số lượng (con) *</Label>
+                    <Input
+                      id="stocking-qty"
+                      type="number"
+                      placeholder="VD: 100000"
+                      value={draftQuantity}
+                      onChange={(e) => setDraftQuantity(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-2">
+                  <Label htmlFor="supplier">Nhà cung cấp giống</Label>
+                  <Input
+                    id="supplier"
+                    placeholder="VD: Công ty Giống CP Việt Nam"
+                    value={draftSupplier}
+                    onChange={(e) => setDraftSupplier(e.target.value)}
+                  />
+                </div>
+
+                {error && (
+                  <p className="text-sm text-destructive">{error}</p>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDialogOpen(false)}>Hủy</Button>
+                <Button
+                  onClick={handleCreateStocking}
+                  disabled={saving || availableForStocking.length === 0}
+                >
+                  {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {saving ? 'Đang lưu...' : 'Thả giống'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -88,9 +257,6 @@ export default function StockingPage() {
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Đang tải dữ liệu...</span>
             </div>
-          )}
-          {error && (
-            <p className="text-sm text-destructive text-center py-4">{error}</p>
           )}
           {!loading && !error && ponds.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-4">

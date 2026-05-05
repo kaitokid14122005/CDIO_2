@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useHarvest } from '@/hooks/use-harvest'
 import { formatDate } from '@/lib/formatters'
 import { formatPondLabel } from '@/utils/pond-label'
+import { DatePicker } from '@/components/ui/date-picker'
 
 export default function HarvestPage() {
   const {
@@ -24,10 +25,19 @@ export default function HarvestPage() {
     selectedHarvest, newBatch,
     draftCustomerName, setDraftCustomerName,
     draftDeliveryDate, setDraftDeliveryDate,
+    draftUnitPrice, setDraftUnitPrice,
+    draftPondId, setDraftPondId,
+    draftHarvestDate, setDraftHarvestDate,
+    draftWeight, setDraftWeight,
+    draftSize, setDraftSize,
+    draftSurvivalRate, setDraftSurvivalRate,
+    draftFcr, setDraftFcr,
+    draftQuality, setDraftQuality,
     harvestDialogOpen, setHarvestDialogOpen,
     batchDialogOpen, setBatchDialogOpen,
     qrDialogOpen, setQrDialogOpen,
     handleOpenBatchDialog, handleCreateBatch,
+    handleCreateHarvest,
     handleExportHarvests, handleExportBatches,
   } = useHarvest()
 
@@ -59,7 +69,7 @@ export default function HarvestPage() {
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
                 <Label htmlFor="pond">Ao</Label>
-                <Select>
+                <Select value={draftPondId} onValueChange={setDraftPondId}>
                   <SelectTrigger><SelectValue placeholder="Chọn ao" /></SelectTrigger>
                   <SelectContent>
                     {ponds.map((pond) => (
@@ -69,27 +79,68 @@ export default function HarvestPage() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="date">Ngày thu hoạch</Label>
-                <Input id="date" type="date" />
+                <Label>Ngày thu hoạch</Label>
+                <DatePicker date={draftHarvestDate} setDate={setDraftHarvestDate} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="weight">Khối lượng (kg)</Label>
-                  <Input id="weight" type="number" placeholder="0" />
+                  <Input 
+                    id="weight" 
+                    type="number" 
+                    placeholder="0" 
+                    value={draftWeight}
+                    onChange={(e) => setDraftWeight(e.target.value)}
+                  />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="size">Kích cỡ (con/kg)</Label>
-                  <Input id="size" type="number" placeholder="30" />
+                  <Input 
+                    id="size" 
+                    type="number" 
+                    placeholder="30" 
+                    value={draftSize}
+                    onChange={(e) => setDraftSize(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="survival-rate">Tỉ lệ sống (%)</Label>
+                  <Input
+                    id="survival-rate"
+                    type="number"
+                    min="0" max="100"
+                    placeholder="85"
+                    value={draftSurvivalRate}
+                    onChange={(e) => setDraftSurvivalRate(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="fcr">FCR (hệ số thức ăn)</Label>
+                  <Input
+                    id="fcr"
+                    type="number"
+                    step="0.01" min="0"
+                    placeholder="1.20"
+                    value={draftFcr}
+                    onChange={(e) => setDraftFcr(e.target.value)}
+                  />
                 </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="quality">Ghi chú chất lượng</Label>
-                <Textarea id="quality" placeholder="Nhập ghi chú" />
+                <Textarea 
+                  id="quality" 
+                  placeholder="Nhập ghi chú" 
+                  value={draftQuality}
+                  onChange={(e) => setDraftQuality(e.target.value)}
+                />
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setHarvestDialogOpen(false)}>Hủy</Button>
-              <Button onClick={() => setHarvestDialogOpen(false)}>Lưu</Button>
+              <Button onClick={handleCreateHarvest}>Lưu</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -200,12 +251,17 @@ export default function HarvestPage() {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="deliveryDate">Ngày giao</Label>
+              <Label>Ngày giao</Label>
+              <DatePicker date={draftDeliveryDate} setDate={setDraftDeliveryDate} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="unitPrice">Giá bán (VNĐ/kg)</Label>
               <Input
-                id="deliveryDate"
-                type="date"
-                value={draftDeliveryDate}
-                onChange={(e) => setDraftDeliveryDate(e.target.value)}
+                id="unitPrice"
+                type="number"
+                placeholder="120000"
+                value={draftUnitPrice}
+                onChange={(e) => setDraftUnitPrice(e.target.value)}
               />
             </div>
           </div>

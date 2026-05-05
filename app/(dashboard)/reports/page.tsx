@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 import { FileDown, BarChart3, TrendingUp, DollarSign, Package } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -11,6 +13,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import type { QuarterSelection, ReportOverview } from '@/services/api'
 
 const reportTypes = [
@@ -40,12 +50,17 @@ const reportTypes = [
   },
 ]
 
+const currentYear = new Date().getFullYear()
+const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => (currentYear + 1 - i).toString())
+
 export default function ReportsPage() {
-  const [year, setYear] = useState('2025')
+  const [year, setYear] = useState(currentYear.toString())
   const [quarter, setQuarter] = useState<QuarterSelection>('q1')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [overview, setOverview] = useState<ReportOverview | null>(null)
+  const [yearlyData, setYearlyData] = useState<any[]>([])
+  const [loadingYearly, setLoadingYearly] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -61,6 +76,17 @@ export default function ReportsPage() {
           throw new Error(payload?.error || 'Failed to load report overview')
         }
         setOverview(payload.data as ReportOverview)
+
+        setLoadingYearly(true)
+        const yearResponse = await fetch(
+          `/api/reports/yearly?year=${encodeURIComponent(year)}`,
+          { cache: 'no-store' }
+        )
+        const yearPayload = await yearResponse.json()
+        if (yearResponse.ok && yearPayload.data) {
+          setYearlyData(yearPayload.data)
+        }
+        setLoadingYearly(false)
       } catch (err) {
         console.error('Failed to load report overview:', err)
         setError('Không thể tải số liệu báo cáo từ Supabase')
@@ -108,9 +134,9 @@ export default function ReportsPage() {
               <SelectValue placeholder="Năm" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="2025">2025</SelectItem>
-              <SelectItem value="2024">2024</SelectItem>
-              <SelectItem value="2023">2023</SelectItem>
+              {availableYears.map((y) => (
+                <SelectItem key={y} value={y}>{y}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={quarter} onValueChange={(value) => setQuarter(value as QuarterSelection)}>
@@ -146,8 +172,10 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="flex-1">
-                  Xem báo cáo
+                <Button variant="outline" size="sm" className="flex-1" asChild>
+                  <Link href={`/reports/detail?tab=${report.id}&year=${year}`}>
+                    Xem chi tiết
+                  </Link>
                 </Button>
                 <Button variant="outline" size="sm">
                   <FileDown className="h-4 w-4" />
@@ -205,6 +233,62 @@ export default function ReportsPage() {
               </p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Chi tiết dữ liệu các Quý năm {year}</CardTitle>
+          <CardDescription>Bảng thống kê Sản lượng, Chi phí, Doanh thu và Lợi nhuận (chỉ tính các ao đã thu hoạch)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loadingYearly ? (
+            <p className="text-sm text-muted-foreground">Đang tải dữ liệu...</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quý</TableHead>
+                  <TableHead className="text-right">Sản lượng (kg)</TableHead>
+                  <TableHead className="text-right">Doanh thu</TableHead>
+                  <TableHead className="text-right">Chi phí</TableHead>
+                  <TableHead className="text-right">Lợi nhuận</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {yearlyData.map((row) => (
+                  <TableRow key={row.quarter}>
+                    <TableCell className="font-medium">
+                      {row.quarter.toUpperCase().replace('Q', 'Quý ')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {row.productionKg.toLocaleString('vi-VN')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCompactVnd(row.revenueVnd)}
+                    </TableCell>
+                    <TableCell className="text-right text-destructive">
+                      {formatCompactVnd(row.costVnd)}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-bold ${
+                        row.profitVnd >= 0 ? 'text-success' : 'text-destructive'
+                      }`}
+                    >
+                      {formatCompactVnd(row.profitVnd)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {yearlyData.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center">
+                      Chưa có dữ liệu cho năm này
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

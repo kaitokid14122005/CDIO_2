@@ -22,9 +22,11 @@ export function KPICards({ data }: KPICardsProps) {
       title: 'Sản lượng tháng này',
       value: `${data.monthlyProduction.toLocaleString()} kg`,
       icon: TrendingUp,
-      description: 'Tăng 12% so với tháng trước',
-      color: 'text-secondary',
-      bgColor: 'bg-secondary/10',
+      description: data.productionChangePct != null
+        ? `${data.productionChangePct >= 0 ? 'Tăng' : 'Giảm'} ${Math.abs(data.productionChangePct).toFixed(1)}% so với tháng trước`
+        : 'Chưa có dữ liệu tháng trước',
+      color: data.productionChangePct != null && data.productionChangePct < 0 ? 'text-destructive' : 'text-success',
+      bgColor: data.productionChangePct != null && data.productionChangePct < 0 ? 'bg-destructive/10' : 'bg-success/10',
     },
     {
       title: 'Ao cần chú ý',

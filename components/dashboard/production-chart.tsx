@@ -17,11 +17,16 @@ interface ProductionChartProps {
 }
 
 export function ProductionChart({ data }: ProductionChartProps) {
+  const now = new Date()
+  const endLabel = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`
+  const startDate = new Date(now.getFullYear(), now.getMonth() - 5, 1)
+  const startLabel = `Tháng ${startDate.getMonth() + 1}/${startDate.getFullYear()}`
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sản lượng 6 tháng</CardTitle>
-        <CardDescription>Thống kê sản lượng thu hoạch theo tháng (kg)</CardDescription>
+        <CardTitle>Sản lượng 6 tháng gần nhất</CardTitle>
+        <CardDescription>Từ {startLabel} đến {endLabel} — thống kê sản lượng thu hoạch (kg)</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">

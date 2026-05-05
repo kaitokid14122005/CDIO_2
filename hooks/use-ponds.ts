@@ -8,7 +8,8 @@
 import { useEffect, useState, useMemo } from 'react'
 import { ApiService } from '@/services/api'
 import { exportPondsToExcel } from '@/services/export'
-import type { Pond } from '@/models/types'
+import { MasterDataRepository } from '@/repositories/master-data.repository'
+import type { Pond, Species } from '@/models/types'
 
 export const STATUS_OPTIONS = [
   { value: 'all', label: 'Tất cả trạng thái' },
@@ -22,15 +23,45 @@ export const STATUS_OPTIONS = [
 export function usePonds() {
   const [loading, setLoading] = useState(true)
   const [ponds, setPonds] = useState<Pond[]>([])
+  const [species, setSpecies] = useState<Species[]>([])
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+
+  // Draft state for new pond form
+  const [draftCode, setDraftCode] = useState('')
+  const [draftName, setDraftName] = useState('')
+  const [draftArea, setDraftArea] = useState('')
+  const [draftSpeciesId, setDraftSpeciesId] = useState('')
+  const [draftCustomSpecies, setDraftCustomSpecies] = useState('')
+  const [draftStatus, setDraftStatus] = useState<string>('active')
+  const [draftStockingDate, setDraftStockingDate] = useState<Date | undefined>()
+  const [draftStockingQty, setDraftStockingQty] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  // IoT Threshold Config state
+  const [configDialogOpen, setConfigDialogOpen] = useState(false)
+  const [configPond, setConfigPond] = useState<Pond | null>(null)
+  const [cfgPhMin, setCfgPhMin] = useState('')
+  const [cfgPhMax, setCfgPhMax] = useState('')
+  const [cfgDoMin, setCfgDoMin] = useState('')
+  const [cfgDoMax, setCfgDoMax] = useState('')
+  const [cfgTempMin, setCfgTempMin] = useState('')
+  const [cfgTempMax, setCfgTempMax] = useState('')
+  const [cfgSalinityMin, setCfgSalinityMin] = useState('')
+  const [cfgSalinityMax, setCfgSalinityMax] = useState('')
+  const [savingConfig, setSavingConfig] = useState(false)
 
   useEffect(() => {
     async function loadPonds() {
       try {
-        const data = await ApiService.getPonds()
+        const [data, speciesData] = await Promise.all([
+          ApiService.getPonds(),
+          ApiService.getSpecies(),
+        ])
         setPonds(data)
+        setSpecies(speciesData)
       } catch (err) {
         setError('Không thể tải danh sách ao')
         console.error('Failed to load ponds:', err)
@@ -61,15 +92,144 @@ export function usePonds() {
     exportPondsToExcel(filteredPonds)
   }
 
+  const handleCreatePond = async () => {
+    const isCustomSpecies = draftSpeciesId === '__custom__'
+    if (!draftCode.trim() || !draftName.trim() || !draftArea) {
+      setError('Vui lòng nhập đầy đủ Mã ao, Tên ao và Diện tích')
+      return
+    }
+    if (isCustomSpecies && !draftCustomSpecies.trim()) {
+      setError('Vui lòng nhập tên loại giống mới')
+      return
+    }
+    if (!isCustomSpecies && !draftSpeciesId) {
+      setError('Vui lòng chọn loại giống')
+      return
+    }
+    try {
+      setSaving(true)
+      setError(null)
+
+      // If custom species: create it first
+      let speciesId = draftSpeciesId
+      if (isCustomSpecies) {
+        const newSpecies = await MasterDataRepository.createSpecies(draftCustomSpecies.trim())
+        speciesId = newSpecies.id
+        // Add to local list
+        setSpecies((prev) => [...prev, newSpecies])
+      }
+      await ApiService.createPond({
+        farmId: '1',
+        code: draftCode.trim().toUpperCase(),
+        name: draftName.trim(),
+        area: Number(draftArea),
+        speciesId: speciesId,
+        status: draftStatus as any,
+        stockingDate: draftStockingDate,
+        stockingQuantity: draftStockingQty ? Number(draftStockingQty) : undefined,
+      })
+      const latest = await ApiService.getPonds()
+      setPonds(latest)
+      setDialogOpen(false)
+      // Reset form
+      setDraftCode('')
+      setDraftName('')
+      setDraftArea('')
+      setDraftSpeciesId('')
+      setDraftCustomSpecies('')
+      setDraftStatus('active')
+      setDraftStockingDate(undefined)
+      setDraftStockingQty('')
+    } catch (err: any) {
+      console.error('Failed to create pond:', err)
+      // Parse Supabase error code for friendly message
+      if (err?.code === '23505') {
+        setError(`Mã ao "${draftCode.toUpperCase()}" đã tồn tại trong hệ thống. Vui lòng chọn mã ao khác.`)
+      } else if (err?.code === '23503') {
+        setError('Loại giống không hợp lệ. Vui lòng chọn lại.')
+      } else {
+        setError('Không thể tạo ao mới. Kiểm tra lại dữ liệu.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleOpenConfig = (pond: Pond) => {
+    setConfigPond(pond)
+    setCfgPhMin(pond.phMin != null ? String(pond.phMin) : '')
+    setCfgPhMax(pond.phMax != null ? String(pond.phMax) : '')
+    setCfgDoMin(pond.doMin != null ? String(pond.doMin) : '')
+    setCfgDoMax(pond.doMax != null ? String(pond.doMax) : '')
+    setCfgTempMin(pond.tempMin != null ? String(pond.tempMin) : '')
+    setCfgTempMax(pond.tempMax != null ? String(pond.tempMax) : '')
+    setCfgSalinityMin(pond.salinityMin != null ? String(pond.salinityMin) : '')
+    setCfgSalinityMax(pond.salinityMax != null ? String(pond.salinityMax) : '')
+    setConfigDialogOpen(true)
+  }
+
+  const handleSaveConfig = async () => {
+    if (!configPond?.id) return
+    try {
+      setSavingConfig(true)
+      setError(null)
+      await ApiService.updatePondThresholds(configPond.id, {
+        phMin: cfgPhMin !== '' ? Number(cfgPhMin) : null,
+        phMax: cfgPhMax !== '' ? Number(cfgPhMax) : null,
+        doMin: cfgDoMin !== '' ? Number(cfgDoMin) : null,
+        doMax: cfgDoMax !== '' ? Number(cfgDoMax) : null,
+        tempMin: cfgTempMin !== '' ? Number(cfgTempMin) : null,
+        tempMax: cfgTempMax !== '' ? Number(cfgTempMax) : null,
+        salinityMin: cfgSalinityMin !== '' ? Number(cfgSalinityMin) : null,
+        salinityMax: cfgSalinityMax !== '' ? Number(cfgSalinityMax) : null,
+      })
+      const latest = await ApiService.getPonds()
+      setPonds(latest)
+      setConfigDialogOpen(false)
+    } catch (err) {
+      console.error('Failed to save thresholds:', err)
+      setError('Không thể lưu cấu hình ngưỡng. Thử lại sau.')
+    } finally {
+      setSavingConfig(false)
+    }
+  }
+
   return {
     loading,
     error,
     ponds,
     filteredPonds,
+    species,
     statusFilter,
     setStatusFilter,
     searchQuery,
     setSearchQuery,
     handleExport,
+    dialogOpen,
+    setDialogOpen,
+    draftCode, setDraftCode,
+    draftName, setDraftName,
+    draftArea, setDraftArea,
+    draftSpeciesId, setDraftSpeciesId,
+    draftCustomSpecies, setDraftCustomSpecies,
+    draftStatus, setDraftStatus,
+    draftStockingDate, setDraftStockingDate,
+    draftStockingQty, setDraftStockingQty,
+    saving,
+    handleCreatePond,
+    // IoT Config
+    configDialogOpen, setConfigDialogOpen,
+    configPond,
+    cfgPhMin, setCfgPhMin,
+    cfgPhMax, setCfgPhMax,
+    cfgDoMin, setCfgDoMin,
+    cfgDoMax, setCfgDoMax,
+    cfgTempMin, setCfgTempMin,
+    cfgTempMax, setCfgTempMax,
+    cfgSalinityMin, setCfgSalinityMin,
+    cfgSalinityMax, setCfgSalinityMax,
+    savingConfig,
+    handleOpenConfig,
+    handleSaveConfig,
   }
 }
