@@ -92,7 +92,9 @@ export default function IotDashboardPage() {
           )}
           {!loading &&
             !error &&
-            latestByPond.slice(0, 4).map((item) => (
+            latestByPond.length > 0 && (
+            <div className="max-h-[min(70vh,520px)] space-y-3 overflow-y-auto pr-1">
+            {latestByPond.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                 <div className="min-w-[140px] text-xs text-muted-foreground">
                   {new Date(item.measured_at).toLocaleString('vi-VN')}
@@ -112,6 +114,8 @@ export default function IotDashboardPage() {
                 </Badge>
               </div>
             ))}
+            </div>
+            )}
         </CardContent>
       </Card>
     </div>

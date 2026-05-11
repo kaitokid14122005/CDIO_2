@@ -70,7 +70,24 @@ async function resolvePondId(rawPondId: string | undefined, deviceId: string): P
     if (pondByCode?.id) return pondByCode.id
   }
 
-  // 3) Final fallback from device ID convention: ESP32-AO01 -> A01.
+  // 3) Pond was linked to a physical device when created (ponds.iot_device_id).
+  const devTrim = deviceId.trim()
+  if (devTrim) {
+    const { data: pondByBoundDevice, error: bindErr } = await supabaseServer
+      .from('ponds')
+      .select('id')
+      .eq('iot_device_id', devTrim)
+      .maybeSingle()
+
+    if (pondByBoundDevice?.id) return pondByBoundDevice.id
+
+    const bindCode = (bindErr as { code?: string } | null)?.code
+    if (bindErr && bindCode && bindCode !== 'PGRST116' && bindCode !== 'PGRST204') {
+      console.warn('[IoT Ingest] iot_device_id lookup:', bindErr)
+    }
+  }
+
+  // 4) Final fallback from device ID convention: ESP32-AO01 -> A01.
   const fallbackCode = derivePondCodeFromDeviceId(deviceId)
   if (!fallbackCode) return null
 
