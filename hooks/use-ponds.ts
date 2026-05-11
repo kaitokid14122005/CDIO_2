@@ -38,6 +38,7 @@ export function usePonds() {
   const [draftCustomSpecies, setDraftCustomSpecies] = useState('')
   const [draftStatus, setDraftStatus] = useState<string>('active')
   const [draftStockingDate, setDraftStockingDate] = useState<Date | undefined>()
+  const [draftCultureDate, setDraftCultureDate] = useState<Date | undefined>()
   const [draftStockingQty, setDraftStockingQty] = useState('')
   const [draftIotDeviceId, setDraftIotDeviceId] = useState('')
   const [saving, setSaving] = useState(false)
@@ -128,6 +129,7 @@ export function usePonds() {
         speciesId: speciesId,
         status: draftStatus as any,
         stockingDate: draftStockingDate,
+        cultureStartDate: draftCultureDate,
         stockingQuantity: draftStockingQty ? Number(draftStockingQty) : undefined,
         iotDeviceId: draftIotDeviceId.trim() || undefined,
       })
@@ -142,6 +144,7 @@ export function usePonds() {
       setDraftCustomSpecies('')
       setDraftStatus('active')
       setDraftStockingDate(undefined)
+      setDraftCultureDate(undefined)
       setDraftStockingQty('')
       setDraftIotDeviceId('')
 
@@ -163,6 +166,10 @@ export function usePonds() {
       } else if (/iot_device_id/i.test(msg) || err?.code === 'PGRST204') {
         setError(
           'CSDL chưa có cột gắn thiết bị IoT. Mở Supabase SQL Editor và chạy file scripts/sql/ponds_add_iot_device_id.sql, rồi thử lại.'
+        )
+      } else if (/culture_start_date/i.test(msg)) {
+        setError(
+          'CSDL chưa có cột Ngày nuôi. Mở Supabase SQL Editor và chạy file scripts/sql/ponds_add_culture_date.sql, rồi thử lại.'
         )
       } else {
         setError('Không thể tạo ao mới. Kiểm tra lại dữ liệu.')
@@ -231,6 +238,7 @@ export function usePonds() {
     draftCustomSpecies, setDraftCustomSpecies,
     draftStatus, setDraftStatus,
     draftStockingDate, setDraftStockingDate,
+    draftCultureDate, setDraftCultureDate,
     draftStockingQty, setDraftStockingQty,
     draftIotDeviceId, setDraftIotDeviceId,
     saving,

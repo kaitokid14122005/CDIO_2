@@ -39,6 +39,7 @@ export interface Pond {
   status: PondStatus
   area: number // m²
   stockingDate?: Date
+  cultureStartDate?: Date
   stockingQuantity?: number
   daysInCulture?: number
   createdAt: Date

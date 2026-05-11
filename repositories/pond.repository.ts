@@ -71,6 +71,7 @@ export const PondRepository = {
     }
     if (farmId) insertPayload.farm_id = farmId
     if (pond.stockingDate) insertPayload.stocking_date = pond.stockingDate
+    if (pond.cultureStartDate) insertPayload.culture_start_date = pond.cultureStartDate
     if (pond.stockingQuantity) insertPayload.stocking_quantity = pond.stockingQuantity
     const dev = pond.iotDeviceId?.trim()
     if (dev) insertPayload.iot_device_id = dev
@@ -111,8 +112,9 @@ export const PondRepository = {
       status: dbPond.status,
       area: dbPond.area,
       stockingDate: dbPond.stocking_date ? new Date(dbPond.stocking_date) : undefined,
+      cultureStartDate: dbPond.culture_start_date ? new Date(dbPond.culture_start_date) : undefined,
       stockingQuantity: dbPond.stocking_quantity,
-      daysInCulture: computeDaysInCulture(dbPond.stocking_date ?? null),
+      daysInCulture: computeDaysInCulture(dbPond.culture_start_date ?? dbPond.stocking_date ?? null),
       createdAt: new Date(dbPond.created_at),
       // Custom thresholds
       phMin: dbPond.ph_min != null ? Number(dbPond.ph_min) : undefined,

@@ -67,7 +67,7 @@ export async function GET(request: Request) {
   // from device naming convention (e.g. ESP32-AO01 -> pond code A01).
   const { data: allPonds } = await supabaseServer
     .from('ponds')
-    .select('id, code, name, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+    .select('id, code, name, status, species(ph_min, ph_max, do_min, temp_min, temp_max)')
   const pondByCode = new Map<string, PondMeta>()
   for (const pond of allPonds ?? []) {
     const code = (pond.code ?? '').trim().toUpperCase()
@@ -135,5 +135,6 @@ export async function GET(request: Request) {
         pond,
       }
     }),
+    activePonds: allPonds?.filter(p => (p as any).status === 'active' || (p as any).status === 'warning') ?? [],
   })
 }

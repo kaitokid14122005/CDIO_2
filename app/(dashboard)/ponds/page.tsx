@@ -34,6 +34,7 @@ export default function PondsPage() {
     draftCustomSpecies, setDraftCustomSpecies,
     draftStatus, setDraftStatus,
     draftStockingDate, setDraftStockingDate,
+    draftCultureDate, setDraftCultureDate,
     draftStockingQty, setDraftStockingQty,
     draftIotDeviceId, setDraftIotDeviceId,
     saving, error,
@@ -185,16 +186,20 @@ export default function PondsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label>Ngày thả giống</Label>
-                  <DatePicker date={draftStockingDate} setDate={setDraftStockingDate} />
-                  {draftStockingDate && (
-                    <p className="text-xs text-muted-foreground">
-                      Ngày bắt đầu nuôi dùng chung với ngày thả:{' '}
-                      <span className="font-medium text-foreground">
-                        {draftStockingDate.toLocaleDateString('vi-VN')}
-                      </span>
-                    </p>
-                  )}
+                  <DatePicker 
+                    date={draftStockingDate} 
+                    setDate={(date) => {
+                      setDraftStockingDate(date)
+                      // Tự động gán ngày bắt đầu nuôi giống ngày thả giống
+                      if (date) setDraftCultureDate(date)
+                    }} 
+                  />
                 </div>
+                <div className="grid gap-2">
+                  <Label>Ngày bắt đầu nuôi</Label>
+                  <DatePicker date={draftCultureDate} setDate={setDraftCultureDate} />
+                </div>
+              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="grid gap-2">
                   <Label htmlFor="stocking-qty">Số lượng thả (con)</Label>
                   <Input
