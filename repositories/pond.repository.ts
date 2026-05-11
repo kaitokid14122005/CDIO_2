@@ -4,6 +4,7 @@
 
 import { supabase } from '@/lib/supabase'
 import type { Pond } from '@/models/types'
+import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
   async findAll(status?: string): Promise<Pond[]> {
@@ -71,6 +72,8 @@ export const PondRepository = {
     if (farmId) insertPayload.farm_id = farmId
     if (pond.stockingDate) insertPayload.stocking_date = pond.stockingDate
     if (pond.stockingQuantity) insertPayload.stocking_quantity = pond.stockingQuantity
+    const dev = pond.iotDeviceId?.trim()
+    if (dev) insertPayload.iot_device_id = dev
 
     const { data, error } = await supabase
       .from('ponds')
@@ -109,6 +112,7 @@ export const PondRepository = {
       area: dbPond.area,
       stockingDate: dbPond.stocking_date ? new Date(dbPond.stocking_date) : undefined,
       stockingQuantity: dbPond.stocking_quantity,
+      daysInCulture: computeDaysInCulture(dbPond.stocking_date ?? null),
       createdAt: new Date(dbPond.created_at),
       // Custom thresholds
       phMin: dbPond.ph_min != null ? Number(dbPond.ph_min) : undefined,
@@ -119,6 +123,7 @@ export const PondRepository = {
       tempMax: dbPond.temp_max != null ? Number(dbPond.temp_max) : undefined,
       salinityMin: dbPond.salinity_min != null ? Number(dbPond.salinity_min) : undefined,
       salinityMax: dbPond.salinity_max != null ? Number(dbPond.salinity_max) : undefined,
+      iotDeviceId: dbPond.iot_device_id ?? undefined,
     }
   },
 

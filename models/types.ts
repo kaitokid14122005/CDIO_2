@@ -51,6 +51,8 @@ export interface Pond {
   tempMax?: number
   salinityMin?: number
   salinityMax?: number
+  /** Mã thiết bị gửi trong JSON ingest (deviceId); khớp thì ingest + cảnh báo gắn đúng ao */
+  iotDeviceId?: string | null
 }
 
 // Water Parameters

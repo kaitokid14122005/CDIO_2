@@ -6,6 +6,7 @@
 // ============================================
 
 import { useEffect, useState, useMemo } from 'react'
+import { toast } from 'sonner'
 import { ApiService } from '@/services/api'
 import { exportPondsToExcel } from '@/services/export'
 import { MasterDataRepository } from '@/repositories/master-data.repository'
@@ -38,6 +39,7 @@ export function usePonds() {
   const [draftStatus, setDraftStatus] = useState<string>('active')
   const [draftStockingDate, setDraftStockingDate] = useState<Date | undefined>()
   const [draftStockingQty, setDraftStockingQty] = useState('')
+  const [draftIotDeviceId, setDraftIotDeviceId] = useState('')
   const [saving, setSaving] = useState(false)
 
   // IoT Threshold Config state
@@ -118,7 +120,7 @@ export function usePonds() {
         // Add to local list
         setSpecies((prev) => [...prev, newSpecies])
       }
-      await ApiService.createPond({
+      const created = await ApiService.createPond({
         farmId: '1',
         code: draftCode.trim().toUpperCase(),
         name: draftName.trim(),
@@ -127,6 +129,7 @@ export function usePonds() {
         status: draftStatus as any,
         stockingDate: draftStockingDate,
         stockingQuantity: draftStockingQty ? Number(draftStockingQty) : undefined,
+        iotDeviceId: draftIotDeviceId.trim() || undefined,
       })
       const latest = await ApiService.getPonds()
       setPonds(latest)
@@ -140,13 +143,27 @@ export function usePonds() {
       setDraftStatus('active')
       setDraftStockingDate(undefined)
       setDraftStockingQty('')
+      setDraftIotDeviceId('')
+
+      const bound = created.iotDeviceId?.trim()
+      toast.success('Đã thêm ao', {
+        description: bound
+          ? `Thiết bị "${bound}" đã gắn với ao ${created.code}. Gửi ingest với đúng deviceId — hệ thống sẽ lưu chỉ số và sinh cảnh báo như các ao khác (theo loài/ngưỡng ao).`
+          : `Trong payload IoT dùng pondId là mã "${created.code}" hoặc UUID ao. Sau khi có dữ liệu, cảnh báo sẽ hiển thị giống ao khác.`,
+        duration: 12_000,
+      })
     } catch (err: any) {
       console.error('Failed to create pond:', err)
+      const msg = String(err?.message ?? '')
       // Parse Supabase error code for friendly message
       if (err?.code === '23505') {
         setError(`Mã ao "${draftCode.toUpperCase()}" đã tồn tại trong hệ thống. Vui lòng chọn mã ao khác.`)
       } else if (err?.code === '23503') {
         setError('Loại giống không hợp lệ. Vui lòng chọn lại.')
+      } else if (/iot_device_id/i.test(msg) || err?.code === 'PGRST204') {
+        setError(
+          'CSDL chưa có cột gắn thiết bị IoT. Mở Supabase SQL Editor và chạy file scripts/sql/ponds_add_iot_device_id.sql, rồi thử lại.'
+        )
       } else {
         setError('Không thể tạo ao mới. Kiểm tra lại dữ liệu.')
       }
@@ -215,6 +232,7 @@ export function usePonds() {
     draftStatus, setDraftStatus,
     draftStockingDate, setDraftStockingDate,
     draftStockingQty, setDraftStockingQty,
+    draftIotDeviceId, setDraftIotDeviceId,
     saving,
     handleCreatePond,
     // IoT Config

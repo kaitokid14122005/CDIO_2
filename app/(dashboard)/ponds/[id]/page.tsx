@@ -173,12 +173,15 @@ export default function PondDetailPage() {
                 </p>
               </div>
             </div>
-            {pond.daysInCulture && (
-              <div className="rounded-lg bg-primary/5 p-4 text-center">
+            {pond.stockingDate && (
+              <div className="rounded-lg bg-primary/5 p-4 text-center space-y-1">
                 <p className="text-3xl font-bold text-primary">
-                  {pond.daysInCulture}
+                  {pond.daysInCulture ?? '—'}
                 </p>
-                <p className="text-sm text-muted-foreground">Ngày nuôi</p>
+                <p className="text-sm text-muted-foreground">Số ngày nuôi (từ ngày thả)</p>
+                <p className="text-xs text-muted-foreground">
+                  Bắt đầu nuôi cùng ngày thả giống: {formatDate(pond.stockingDate)}
+                </p>
               </div>
             )}
           </CardContent>

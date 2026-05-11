@@ -75,7 +75,6 @@ export function useIotDashboard() {
   const stats = useMemo(
     () => ({
       latest,
-      // Keep stats aligned with the 4-pond view shown on screen.
       points: latestByPond.length,
       warnings: latestByPond.filter((item) => item.quality_flag !== 'good').length,
       ponds: latestByPond.length,
