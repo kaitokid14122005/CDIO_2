@@ -8,9 +8,13 @@ import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
   async findAll(status?: string): Promise<Pond[]> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return []
+
     let query = supabase
       .from('ponds')
       .select('*, species(*)')
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
     if (status && status !== 'all') {
@@ -24,10 +28,14 @@ export const PondRepository = {
   },
 
   async findById(id: string): Promise<Pond | undefined> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return undefined
+
     const { data, error } = await supabase
       .from('ponds')
       .select('*, species(*)')
       .eq('id', id)
+      .eq('user_id', user.id)
       .single()
 
     if (error) {
@@ -39,9 +47,13 @@ export const PondRepository = {
   },
 
   async findActive(): Promise<Pond[]> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('ponds')
       .select('*, species(*)')
+      .eq('user_id', user.id)
       .in('status', ['active', 'warning'])
       .order('created_at', { ascending: false })
 
@@ -50,26 +62,19 @@ export const PondRepository = {
   },
 
   async create(pond: Omit<Pond, 'id' | 'createdAt'>): Promise<Pond> {
-    // Try to get farm_id from an existing pond if not provided or if it looks like a non-UUID
-    let farmId = pond.farmId
-    if (!farmId || farmId === '1') {
-      const { data: existing } = await supabase
-        .from('ponds')
-        .select('farm_id')
-        .not('farm_id', 'is', null)
-        .limit(1)
-        .single()
-      farmId = existing?.farm_id ?? null
-    }
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw new Error('Unauthorized')
 
     const insertPayload: any = {
+      user_id: user.id,
       code: pond.code,
       name: pond.name,
       species_id: pond.speciesId,
       status: pond.status,
       area: pond.area,
+      farm_id: user.id, // Using user ID as farm ID
     }
-    if (farmId) insertPayload.farm_id = farmId
+    
     if (pond.stockingDate) insertPayload.stocking_date = pond.stockingDate
     if (pond.cultureStartDate) insertPayload.culture_start_date = pond.cultureStartDate
     if (pond.stockingQuantity) insertPayload.stocking_quantity = pond.stockingQuantity
@@ -84,7 +89,6 @@ export const PondRepository = {
 
     if (error) {
       console.error('[PondRepository.create] Supabase error:', JSON.stringify(error, null, 2))
-      console.error('[PondRepository.create] Insert payload was:', JSON.stringify(insertPayload, null, 2))
       throw error
     }
     return this.mapToModel(data)

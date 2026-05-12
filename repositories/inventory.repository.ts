@@ -3,9 +3,13 @@ import type { InventoryTransaction } from '@/models/types'
 
 export const InventoryRepository = {
   async findAll(): Promise<InventoryTransaction[]> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('inventory_transactions')
       .select('*')
+      .eq('user_id', user.id)
       .order('transaction_date', { ascending: false })
 
     if (error) {

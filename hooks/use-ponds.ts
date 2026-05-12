@@ -122,7 +122,6 @@ export function usePonds() {
         setSpecies((prev) => [...prev, newSpecies])
       }
       const created = await ApiService.createPond({
-        farmId: '1',
         code: draftCode.trim().toUpperCase(),
         name: draftName.trim(),
         area: Number(draftArea),
@@ -132,7 +131,7 @@ export function usePonds() {
         cultureStartDate: draftCultureDate,
         stockingQuantity: draftStockingQty ? Number(draftStockingQty) : undefined,
         iotDeviceId: draftIotDeviceId.trim() || undefined,
-      })
+      } as any)
       const latest = await ApiService.getPonds()
       setPonds(latest)
       setDialogOpen(false)

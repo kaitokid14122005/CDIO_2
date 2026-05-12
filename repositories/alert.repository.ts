@@ -8,9 +8,13 @@ import { formatPondLabel } from '@/utils/pond-label'
 
 export const AlertRepository = {
   async findAll(): Promise<Alert[]> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('alerts')
       .select('*')
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
     if (error) throw error
@@ -18,10 +22,14 @@ export const AlertRepository = {
   },
 
   async findByPondId(pondId: string): Promise<Alert[]> {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('alerts')
       .select('*')
       .eq('pond_id', pondId)
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
     if (error) throw error

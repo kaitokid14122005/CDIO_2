@@ -174,12 +174,12 @@ export default function PondsPage() {
                 <Label htmlFor="iot-device-id">Mã thiết bị IoT (tùy chọn)</Label>
                 <Input
                   id="iot-device-id"
-                  placeholder="VD: ESP32-A09 (trùng deviceId trong payload ingest)"
+                  placeholder="VD: ESP32-A09"
                   value={draftIotDeviceId}
                   onChange={(e) => setDraftIotDeviceId(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Nếu điền, mỗi lần cảm biến gửi đúng <span className="font-medium">deviceId</span> này, dữ liệu và cảnh báo sẽ gắn ao mới giống các ao đã cấu hình.
+                  Dữ liệu cảm biến sẽ tự động gắn vào ao nếu trùng mã thiết bị.
                 </p>
               </div>
 
@@ -190,7 +190,6 @@ export default function PondsPage() {
                     date={draftStockingDate} 
                     setDate={(date) => {
                       setDraftStockingDate(date)
-                      // Tự động gán ngày bắt đầu nuôi giống ngày thả giống
                       if (date) setDraftCultureDate(date)
                     }} 
                   />
@@ -199,7 +198,9 @@ export default function PondsPage() {
                   <Label>Ngày bắt đầu nuôi</Label>
                   <DatePicker date={draftCultureDate} setDate={setDraftCultureDate} />
                 </div>
-              <div className="grid grid-cols-2 gap-4 mt-4">
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="stocking-qty">Số lượng thả (con)</Label>
                   <Input

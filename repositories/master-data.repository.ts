@@ -8,11 +8,16 @@ import type { Species, Supplier, FeedType, Medicine } from '@/models/types'
 
 export const MasterDataRepository = {
   async findAllSpecies(): Promise<Species[]> {
-    const { data, error } = await supabase
-      .from('species')
-      .select('*')
-      .order('name')
+    const { data: { user } } = await supabase.auth.getUser()
+    
+    let query = supabase.from('species').select('*')
+    if (user) {
+      query = query.or(`user_id.is.null,user_id.eq.${user.id}`)
+    } else {
+      query = query.is('user_id', null)
+    }
 
+    const { data, error } = await query.order('name')
     if (error) throw error
 
     // Deduplicate by name (keep first occurrence)
@@ -45,9 +50,12 @@ export const MasterDataRepository = {
     tempMin: number = 24.0,
     tempMax: number = 34.0
   ): Promise<Species> {
+    const { data: { user } } = await supabase.auth.getUser()
+
     const { data, error } = await supabase
       .from('species')
       .insert({
+        user_id: user?.id || null,
         name: name.trim(),
         ph_min: phMin,
         ph_max: phMax,
@@ -98,12 +106,18 @@ export const MasterDataRepository = {
   },
 
   async findAllSuppliers(): Promise<Supplier[]> {
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('*')
-      .order('name')
+    const { data: { user } } = await supabase.auth.getUser()
+    
+    let query = supabase.from('suppliers').select('*')
+    if (user) {
+      query = query.or(`user_id.is.null,user_id.eq.${user.id}`)
+    } else {
+      query = query.is('user_id', null)
+    }
 
+    const { data, error } = await query.order('name')
     if (error) throw error
+
     return (data || []).map((dbSupplier: any) => ({
       id: dbSupplier.id,
       name: dbSupplier.name,
@@ -115,12 +129,18 @@ export const MasterDataRepository = {
   },
 
   async findAllFeedTypes(): Promise<FeedType[]> {
-    const { data, error } = await supabase
-      .from('feed_types')
-      .select('*')
-      .order('name')
+    const { data: { user } } = await supabase.auth.getUser()
+    
+    let query = supabase.from('feed_types').select('*')
+    if (user) {
+      query = query.or(`user_id.is.null,user_id.eq.${user.id}`)
+    } else {
+      query = query.is('user_id', null)
+    }
 
+    const { data, error } = await query.order('name')
     if (error) throw error
+
     return (data || []).map((dbFeed: any) => ({
       id: dbFeed.id,
       name: dbFeed.name,
@@ -132,12 +152,18 @@ export const MasterDataRepository = {
   },
 
   async findAllMedicines(): Promise<Medicine[]> {
-    const { data, error } = await supabase
-      .from('medicines')
-      .select('*')
-      .order('name')
+    const { data: { user } } = await supabase.auth.getUser()
+    
+    let query = supabase.from('medicines').select('*')
+    if (user) {
+      query = query.or(`user_id.is.null,user_id.eq.${user.id}`)
+    } else {
+      query = query.is('user_id', null)
+    }
 
+    const { data, error } = await query.order('name')
     if (error) throw error
+
     return (data || []).map((dbMed: any) => ({
       id: dbMed.id,
       name: dbMed.name,
@@ -149,9 +175,12 @@ export const MasterDataRepository = {
   },
 
   async createSupplier(name: string, type: string, phone?: string, address?: string): Promise<Supplier> {
+    const { data: { user } } = await supabase.auth.getUser()
+
     const { data, error } = await supabase
       .from('suppliers')
       .insert({
+        user_id: user?.id || null,
         name: name.trim(),
         type: type.trim(),
         phone: phone?.trim() || null,
@@ -172,9 +201,12 @@ export const MasterDataRepository = {
   },
 
   async createFeedType(name: string, brand?: string, protein?: number, price?: number): Promise<FeedType> {
+    const { data: { user } } = await supabase.auth.getUser()
+
     const { data, error } = await supabase
       .from('feed_types')
       .insert({
+        user_id: user?.id || null,
         name: name.trim(),
         brand: brand?.trim() || null,
         protein: protein || null,
@@ -195,9 +227,12 @@ export const MasterDataRepository = {
   },
 
   async createMedicine(name: string, type: string, usage?: string, withdrawalPeriod?: number): Promise<Medicine> {
+    const { data: { user } } = await supabase.auth.getUser()
+
     const { data, error } = await supabase
       .from('medicines')
       .insert({
+        user_id: user?.id || null,
         name: name.trim(),
         type: type.trim(),
         usage: usage?.trim() || null,
