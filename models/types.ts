@@ -157,6 +157,7 @@ export interface Medicine {
   type: 'antibiotic' | 'vitamin' | 'probiotic' | 'chemical' | 'other'
   usage?: string
   withdrawalPeriod?: number // days
+  price?: number
   createdAt: Date
 }
 

@@ -14,6 +14,7 @@ import { HarvestRepository } from '@/repositories/harvest.repository'
 import { AlertRepository } from '@/repositories/alert.repository'
 import { MasterDataRepository } from '@/repositories/master-data.repository'
 import { InventoryRepository } from '@/repositories/inventory.repository'
+import { FarmRepository } from '@/repositories/farm.repository'
 
 export type QuarterSelection = 'q1' | 'q2' | 'q3' | 'q4' | 'all'
 export type ReportOverview = {
@@ -25,6 +26,10 @@ export type ReportOverview = {
   revenueChangePct: number | null
   profitVnd: number | null
   profitChangePct: number | null
+  inventoryStatus?: {
+    lowStockItems: number
+    totalItems: number
+  }
 }
 
 function normalizeText(input: string) {
@@ -115,12 +120,14 @@ export const ApiService = {
     const current = getPeriodRange(year, quarter)
     const previous = getPreviousPeriod(year, quarter)
 
-    const [harvests, ponds, allFeedLogs, feedTypes, batches] = await Promise.all([
+    const [harvests, ponds, allFeedLogs, feedTypes, batches, inventoryTransactions, medicines] = await Promise.all([
       HarvestRepository.findAll(),
       PondRepository.findAll(),
       DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
       MasterDataRepository.findAllFeedTypes(),
       HarvestRepository.findAllBatches(),
+      InventoryRepository.findAll(),
+      MasterDataRepository.findAllMedicines(),
     ])
 
     const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
@@ -186,6 +193,36 @@ export const ApiService = {
     const profitCurrent = revenueCurrent - costCurrent
     const profitPrevious = revenuePrevious - costPrevious
 
+    // Calculate Inventory Status
+    const stockIn = new Map<string, number>()
+    inventoryTransactions.forEach((tx) => {
+      const key = `${tx.itemType}_${tx.itemId}`
+      if (tx.transactionType === 'in') {
+        stockIn.set(key, (stockIn.get(key) || 0) + tx.quantity)
+      }
+    })
+
+    const stockOut = new Map<string, number>()
+    allFeedLogs.forEach((log) => {
+      const feedType = feedTypes.find(f => normalizeText(f.name) === normalizeText(log.feedType || ''))
+      if (feedType) {
+        const key = `feed_${feedType.id}`
+        stockOut.set(key, (stockOut.get(key) || 0) + (Number(log.amount) || 0))
+      }
+    })
+
+    let lowStockItems = 0
+    feedTypes.forEach(f => {
+      const key = `feed_${f.id}`
+      const current = (stockIn.get(key) || 0) - (stockOut.get(key) || 0)
+      if (current < 500) lowStockItems++
+    })
+    medicines.forEach(m => {
+      const key = `medicine_${m.id}`
+      const current = (stockIn.get(key) || 0) - (stockOut.get(key) || 0)
+      if (current < 50) lowStockItems++
+    })
+
     return {
       productionKg: productionCurrent,
       productionChangePct: percentChange(productionCurrent, productionPrevious),
@@ -195,6 +232,10 @@ export const ApiService = {
       revenueChangePct: percentChange(revenueCurrent, revenuePrevious),
       profitVnd: profitCurrent,
       profitChangePct: percentChange(profitCurrent, profitPrevious),
+      inventoryStatus: {
+        lowStockItems,
+        totalItems: feedTypes.length + medicines.length
+      }
     }
   },
 
@@ -323,18 +364,15 @@ export const ApiService = {
     const species = await MasterDataRepository.findSpeciesById(pond.speciesId)
     if (!species) return null
 
+    const farm = await FarmRepository.findMine()
+    if (!farm) return null
+
     return {
       batch,
       harvest,
       pond,
       species,
-      farm: {
-        id: '1',
-        name: 'Trang trai Minh Phat',
-        address: 'Xa Phu Tan, Huyen Tan Phu Dong, Tien Giang',
-        manager: 'Nguyen Van A',
-        createdAt: new Date(),
-      },
+      farm,
       stockingInfo: {
         date: pond.stockingDate!,
         quantity: pond.stockingQuantity!,
@@ -427,16 +465,63 @@ export const ApiService = {
   },
 
   // ---- Master Data ----
+  getMyFarm: FarmRepository.findMine.bind(FarmRepository),
+  updateMyFarm: FarmRepository.updateMine.bind(FarmRepository),
   getSpecies: MasterDataRepository.findAllSpecies.bind(MasterDataRepository),
   createSpecies: MasterDataRepository.createSpecies.bind(MasterDataRepository),
+  updateSpecies: MasterDataRepository.updateSpecies.bind(MasterDataRepository),
+  deleteSpecies: MasterDataRepository.deleteSpecies.bind(MasterDataRepository),
   getSuppliers: MasterDataRepository.findAllSuppliers.bind(MasterDataRepository),
   createSupplier: MasterDataRepository.createSupplier.bind(MasterDataRepository),
+  updateSupplier: MasterDataRepository.updateSupplier.bind(MasterDataRepository),
+  deleteSupplier: MasterDataRepository.deleteSupplier.bind(MasterDataRepository),
   getFeedTypes: MasterDataRepository.findAllFeedTypes.bind(MasterDataRepository),
   createFeedType: MasterDataRepository.createFeedType.bind(MasterDataRepository),
+  updateFeedType: MasterDataRepository.updateFeedType.bind(MasterDataRepository),
+  deleteFeedType: MasterDataRepository.deleteFeedType.bind(MasterDataRepository),
   getMedicines: MasterDataRepository.findAllMedicines.bind(MasterDataRepository),
   createMedicine: MasterDataRepository.createMedicine.bind(MasterDataRepository),
+  updateMedicine: MasterDataRepository.updateMedicine.bind(MasterDataRepository),
+  deleteMedicine: MasterDataRepository.deleteMedicine.bind(MasterDataRepository),
 
   // ---- Inventory ----
   getInventoryTransactions: InventoryRepository.findAll.bind(InventoryRepository),
+
+  // ---- Detailed Report Data ----
+  async getDetailedReportData() {
+    const [
+      ponds,
+      harvests,
+      batches,
+      species,
+      feedTypes,
+      medicines,
+      feedingLogs,
+      treatments,
+      inventoryTransactions
+    ] = await Promise.all([
+      PondRepository.findAll(),
+      HarvestRepository.findAll(),
+      HarvestRepository.findAllBatches(),
+      MasterDataRepository.findAllSpecies(),
+      MasterDataRepository.findAllFeedTypes(),
+      MasterDataRepository.findAllMedicines(),
+      DiaryRepository.findFeedingLogsByRange(new Date(2000, 0, 1), new Date()),
+      DiaryRepository.findAllTreatments(),
+      InventoryRepository.findAll()
+    ])
+
+    return {
+      ponds,
+      harvests,
+      batches,
+      species,
+      feedTypes,
+      medicines,
+      feedingLogs,
+      treatments,
+      inventoryTransactions
+    }
+  },
 }
 

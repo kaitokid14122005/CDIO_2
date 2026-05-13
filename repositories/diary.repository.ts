@@ -2,13 +2,13 @@
 // DIARY REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { FeedingLog, WaterParameter, Treatment, MortalityLog } from '@/models/types'
 
 export const DiaryRepository = {
   // Feeding Logs
   async findFeedingLogs(pondId: string, days: number = 7): Promise<FeedingLog[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -33,7 +33,7 @@ export const DiaryRepository = {
   },
 
   async createFeedingLog(log: Omit<FeedingLog, 'id' | 'createdAt'>): Promise<FeedingLog> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const { data, error } = await supabase
@@ -64,7 +64,7 @@ export const DiaryRepository = {
   },
 
   async findFeedingLogsByRange(start: Date, end: Date): Promise<FeedingLog[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -90,7 +90,7 @@ export const DiaryRepository = {
 
   // Water Parameters
   async findWaterParameters(pondId: string, days: number = 7): Promise<WaterParameter[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -117,7 +117,7 @@ export const DiaryRepository = {
   async createWaterParameter(
     param: Omit<WaterParameter, 'id' | 'createdAt'>
   ): Promise<WaterParameter> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const { data, error } = await supabase
@@ -149,7 +149,7 @@ export const DiaryRepository = {
 
   // Treatments
   async findAllTreatments(): Promise<Treatment[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -173,7 +173,7 @@ export const DiaryRepository = {
   },
 
   async findTreatments(pondId: string): Promise<Treatment[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -198,7 +198,7 @@ export const DiaryRepository = {
   },
 
   async createTreatment(treatment: Omit<Treatment, 'id' | 'createdAt'>): Promise<Treatment> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const { data, error } = await supabase
@@ -232,7 +232,7 @@ export const DiaryRepository = {
 
   // Mortality Logs
   async findMortalityLogs(pondId: string): Promise<MortalityLog[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase

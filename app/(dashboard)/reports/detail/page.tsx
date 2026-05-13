@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ProductionReportTab } from './_tabs/production'
 import { RevenueReportTab } from './_tabs/revenue'
 import { CostReportTab } from './_tabs/cost'
-import { InventoryReportTab } from './_tabs/inventory'
+// import { InventoryReportTab } from './_tabs/inventory'
+import { ApiService } from '@/services/api'
 
 const currentYear = new Date().getFullYear()
 const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => (currentYear + 1 - i).toString())
@@ -37,12 +38,11 @@ function ReportDetailContent() {
     async function fetchDetailedData() {
       try {
         setLoading(true)
-        const response = await fetch('/api/reports/detailed')
-        const payload = await response.json()
-        if (!response.ok) throw new Error(payload.error || 'Lỗi tải dữ liệu')
-        setData(payload.data)
+        // Call ApiService directly on the client to ensure user session is available
+        const detailedData = await ApiService.getDetailedReportData()
+        setData(detailedData)
       } catch (err: any) {
-        setError(err.message)
+        setError(err.message || 'Lỗi tải dữ liệu chi tiết')
       } finally {
         setLoading(false)
       }
@@ -85,7 +85,7 @@ function ReportDetailContent() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px]">
+        <TabsList className="grid w-full grid-cols-3 lg:w-[450px]">
           <TabsTrigger value="production" className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" />
             <span className="hidden sm:inline">Sản lượng</span>
@@ -97,10 +97,6 @@ function ReportDetailContent() {
           <TabsTrigger value="cost" className="flex items-center gap-2">
             <DollarSign className="h-4 w-4" />
             <span className="hidden sm:inline">Chi phí</span>
-          </TabsTrigger>
-          <TabsTrigger value="inventory" className="flex items-center gap-2">
-            <Package className="h-4 w-4" />
-            <span className="hidden sm:inline">Tồn kho</span>
           </TabsTrigger>
         </TabsList>
 
@@ -124,9 +120,6 @@ function ReportDetailContent() {
               </TabsContent>
               <TabsContent value="cost">
                 <CostReportTab data={data} year={Number(year)} />
-              </TabsContent>
-              <TabsContent value="inventory">
-                <InventoryReportTab data={data} />
               </TabsContent>
             </>
           )}

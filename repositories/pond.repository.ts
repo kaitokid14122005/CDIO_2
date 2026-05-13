@@ -2,13 +2,13 @@
 // POND REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { Pond } from '@/models/types'
 import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
   async findAll(status?: string): Promise<Pond[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     let query = supabase
@@ -28,7 +28,7 @@ export const PondRepository = {
   },
 
   async findById(id: string): Promise<Pond | undefined> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return undefined
 
     const { data, error } = await supabase
@@ -47,7 +47,7 @@ export const PondRepository = {
   },
 
   async findActive(): Promise<Pond[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -62,7 +62,7 @@ export const PondRepository = {
   },
 
   async create(pond: Omit<Pond, 'id' | 'createdAt'>): Promise<Pond> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const insertPayload: any = {

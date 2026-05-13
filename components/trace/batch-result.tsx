@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Timer,
   RefreshCcw,
+  Waves,
 } from 'lucide-react'
 
 type BatchTimelineItem = {
@@ -50,6 +51,10 @@ type BatchResultData = {
   } | null
   batch_timeline?: BatchTimelineItem[]
   batch_certificates?: BatchCertificate[]
+  ponds?: {
+    code?: string | null
+    name?: string | null
+  } | null
 }
 
 type BatchResultProps = {
@@ -199,6 +204,12 @@ export function BatchResult({ batch, variant = 'default' }: BatchResultProps) {
             icon={<Scale className="h-4 w-4 text-violet-500" />}
             label="Trọng lượng"
             value={`${batch.weight_kg} kg`}
+            isWhite={isWhite}
+          />
+          <InfoRow
+            icon={<Waves className="h-4 w-4 text-cyan-500" />}
+            label="Ao nuôi"
+            value={batch.ponds ? `${batch.ponds.name} (${batch.ponds.code})` : '-'}
             isWhite={isWhite}
           />
           <InfoRow

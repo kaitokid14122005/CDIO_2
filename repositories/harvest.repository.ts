@@ -2,12 +2,12 @@
 // HARVEST REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { Harvest, Batch } from '@/models/types'
 
 export const HarvestRepository = {
   async findAll(): Promise<Harvest[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -21,7 +21,7 @@ export const HarvestRepository = {
   },
 
   async findRecent(limit: number = 5): Promise<Harvest[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -36,7 +36,7 @@ export const HarvestRepository = {
   },
 
   async findById(id: string): Promise<Harvest | undefined> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return undefined
 
     const { data, error } = await supabase
@@ -55,7 +55,7 @@ export const HarvestRepository = {
   },
 
   async create(harvest: Omit<Harvest, 'id' | 'createdAt'>): Promise<Harvest> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const harvestDate = harvest.harvestDate instanceof Date
@@ -83,7 +83,7 @@ export const HarvestRepository = {
 
   // Batches
   async findAllBatches(): Promise<Batch[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -97,7 +97,7 @@ export const HarvestRepository = {
   },
 
   async findBatchesForKpi(): Promise<Array<{ id: string; qrUrl: string | null; timelineCount: number }>> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -130,7 +130,7 @@ export const HarvestRepository = {
   },
 
   async createBatch(batch: Omit<Batch, 'id' | 'createdAt'>): Promise<Batch> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) throw new Error('Unauthorized')
 
     const deliveryDate = batch.deliveryDate instanceof Date

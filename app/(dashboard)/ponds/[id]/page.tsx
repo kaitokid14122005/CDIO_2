@@ -44,8 +44,8 @@ export default function PondDetailPage() {
         const pondId = params.id as string
         const [pondData, waterData, feedingData] = await Promise.all([
           ApiService.getPondById(pondId),
-          ApiService.getWaterParameters(pondId, 7),
-          ApiService.getFeedingLogs(pondId, 7),
+          ApiService.getWaterParameters(pondId, 1000),
+          ApiService.getFeedingLogs(pondId, 1000),
         ])
 
         if (pondData) {

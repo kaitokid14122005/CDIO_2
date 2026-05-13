@@ -64,6 +64,7 @@ async function main() {
   const apiKey = process.env.IOT_INGEST_API_KEY || ''
   const intervalSec = Number(process.env.IOT_SIM_INTERVAL_SEC || '10')
   const total = Number(process.env.IOT_SIM_TOTAL || '0') // 0 = infinity
+  const pondIdEnv = process.env.IOT_POND_ID || 'ALL'
 
   console.log(`Simulator started -> ${baseUrl}/api/iot/ingest`)
   console.log(
@@ -71,15 +72,62 @@ async function main() {
   )
 
   let count = 0
-  while (true) {
-    count += 1
+  
+  // Helper to get active ponds if IOT_POND_ID is 'ALL'
+  async function getPonds() {
+    if (pondIdEnv !== 'ALL') return [pondIdEnv]
     try {
-      await postOnce(baseUrl, apiKey)
-    } catch (err) {
-      console.error(
-        `[${new Date().toLocaleTimeString('vi-VN')}] request failed:`,
-        err?.message || err
-      )
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (!supabaseUrl || !supabaseKey) return ['A01']
+      
+      const res = await fetch(`${supabaseUrl}/rest/v1/ponds?select=code&status=eq.active`, {
+        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+      })
+      const data = await res.json()
+      return data.map(p => p.code)
+    } catch (e) {
+      return ['A01']
+    }
+  }
+
+  while (true) {
+    const pondsToSimulate = await getPonds()
+    
+    for (const pId of pondsToSimulate) {
+      count += 1
+      try {
+        const payload = makePayload()
+        payload.pondId = pId
+        payload.deviceId = `SIM-${pId}`
+        
+        // Optional: Trigger bad data for testing alerts
+        if (process.env.IOT_BAD_DATA === 'true' && Math.random() < 0.3) {
+          payload.ph = 6.2
+          payload.dissolvedOxygen = 2.5
+        }
+
+        const response = await fetch(`${baseUrl}/api/iot/ingest`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+          },
+          body: JSON.stringify(payload),
+        })
+
+        const text = await response.text()
+        console.log(
+          `[${new Date().toLocaleTimeString('vi-VN')}] pond=${pId} status=${response.status} body=${text}`
+        )
+      } catch (err) {
+        console.error(
+          `[${new Date().toLocaleTimeString('vi-VN')}] request failed for ${pId}:`,
+          err?.message || err
+        )
+      }
+      
+      if (total > 0 && count >= total) break
     }
 
     if (total > 0 && count >= total) break

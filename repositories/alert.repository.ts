@@ -2,13 +2,13 @@
 // ALERT REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { Alert } from '@/models/types'
 import { formatPondLabel } from '@/utils/pond-label'
 
 export const AlertRepository = {
   async findAll(): Promise<Alert[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase
@@ -22,7 +22,7 @@ export const AlertRepository = {
   },
 
   async findByPondId(pondId: string): Promise<Alert[]> {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await getCurrentUser()
     if (!user) return []
 
     const { data, error } = await supabase

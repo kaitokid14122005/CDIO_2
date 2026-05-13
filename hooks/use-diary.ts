@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { ApiService } from '@/services/api'
 import { exportFeedingLogsToExcel, exportWaterParametersToExcel } from '@/services/export'
 import { supabase } from '@/lib/supabase'
-import type { Pond, FeedingLog, WaterParameter, Treatment } from '@/models/types'
+import type { Pond, FeedingLog, WaterParameter, Treatment, FeedType } from '@/models/types'
 
 export function useDiary() {
   const [loading, setLoading] = useState(true)
@@ -13,6 +13,7 @@ export function useDiary() {
   const [feedingLogs, setFeedingLogs] = useState<FeedingLog[]>([])
   const [waterParams, setWaterParams] = useState<WaterParameter[]>([])
   const [treatments, setTreatments] = useState<Treatment[]>([])
+  const [feedTypes, setFeedTypes] = useState<FeedType[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -33,6 +34,7 @@ export function useDiary() {
   const [draftDo, setDraftDo] = useState('')
   const [draftTemp, setDraftTemp] = useState('')
   const [draftSalinity, setDraftSalinity] = useState('')
+  const [draftWaterDate, setDraftWaterDate] = useState<Date | undefined>(new Date())
 
   // Disease/treatment draft
   const [draftDiseaseName, setDraftDiseaseName] = useState('')
@@ -48,20 +50,24 @@ export function useDiary() {
   const [draftMortalityNotes, setDraftMortalityNotes] = useState('')
 
   useEffect(() => {
-    async function loadPonds() {
+    async function loadInitialData() {
       try {
-        const data = await ApiService.getPonds()
-        const active = data.filter((p) => p.status === 'active' || p.status === 'warning')
+        const [pondsData, feedTypesData] = await Promise.all([
+          ApiService.getPonds(),
+          ApiService.getFeedTypes(),
+        ])
+        const active = pondsData.filter((p) => p.status === 'active' || p.status === 'warning')
         setPonds(active)
+        setFeedTypes(feedTypesData)
         if (active.length > 0) setSelectedPondId(active[0].id)
       } catch (err) {
-        setError('Không thể tải danh sách ao')
+        setError('Không thể tải dữ liệu ban đầu')
         console.error(err)
       } finally {
         setLoading(false)
       }
     }
-    loadPonds()
+    loadInitialData()
   }, [])
 
   useEffect(() => {
@@ -69,8 +75,8 @@ export function useDiary() {
     async function loadPondData() {
       try {
         const [feeding, water, treatment] = await Promise.all([
-          ApiService.getFeedingLogs(selectedPondId, 7),
-          ApiService.getWaterParameters(selectedPondId, 7),
+          ApiService.getFeedingLogs(selectedPondId, 1000),
+          ApiService.getWaterParameters(selectedPondId, 1000),
           ApiService.getTreatments(selectedPondId),
         ])
         setFeedingLogs(feeding)
@@ -98,8 +104,8 @@ export function useDiary() {
   const reloadPondData = async () => {
     if (!selectedPondId) return
     const [feeding, water, treatment] = await Promise.all([
-      ApiService.getFeedingLogs(selectedPondId, 7),
-      ApiService.getWaterParameters(selectedPondId, 7),
+      ApiService.getFeedingLogs(selectedPondId, 1000),
+      ApiService.getWaterParameters(selectedPondId, 1000),
       ApiService.getTreatments(selectedPondId),
     ])
     setFeedingLogs(feeding)
@@ -140,8 +146,8 @@ export function useDiary() {
 
   // ---- Save Water Parameter ----
   const handleSaveWater = async () => {
-    if (!selectedPondId || !draftPh || !draftDo || !draftTemp) {
-      setError('Vui lòng nhập pH, DO và Nhiệt độ')
+    if (!selectedPondId || !draftPh || !draftDo || !draftTemp || !draftWaterDate) {
+      setError('Vui lòng nhập pH, DO, Nhiệt độ và Ngày đo')
       return
     }
     try {
@@ -153,7 +159,7 @@ export function useDiary() {
         dissolvedOxygen: Number(draftDo),
         temperature: Number(draftTemp),
         salinity: Number(draftSalinity) || 0,
-        measuredAt: new Date(),
+        measuredAt: draftWaterDate,
       })
       await reloadPondData()
       setWaterDialogOpen(false)
@@ -161,6 +167,7 @@ export function useDiary() {
       setDraftDo('')
       setDraftTemp('')
       setDraftSalinity('')
+      setDraftWaterDate(new Date())
     } catch (err) {
       console.error('Failed to save water param:', err)
       setError('Không thể lưu thông số nước')
@@ -240,6 +247,7 @@ export function useDiary() {
     loading, error, saving,
     ponds, selectedPondId, setSelectedPondId, currentPond,
     feedingLogs, waterParams, treatments, waterChartData,
+    feedTypes,
 
     feedingDialogOpen, setFeedingDialogOpen,
     draftFeedType, setDraftFeedType,
@@ -253,6 +261,7 @@ export function useDiary() {
     draftDo, setDraftDo,
     draftTemp, setDraftTemp,
     draftSalinity, setDraftSalinity,
+    draftWaterDate, setDraftWaterDate,
     handleSaveWater,
 
     diseaseDialogOpen, setDiseaseDialogOpen,

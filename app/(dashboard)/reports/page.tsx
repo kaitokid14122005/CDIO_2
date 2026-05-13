@@ -21,7 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { QuarterSelection, ReportOverview } from '@/services/api'
+import { ApiService, type QuarterSelection } from '@/services/api'
+import type { ReportOverview } from '@/services/api'
 
 const reportTypes = [
   {
@@ -51,11 +52,16 @@ const reportTypes = [
 ]
 
 const currentYear = new Date().getFullYear()
+const getCurrentQuarter = () => {
+  const month = new Date().getMonth()
+  return `q${Math.floor(month / 3) + 1}` as QuarterSelection
+}
+
 const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => (currentYear + 1 - i).toString())
 
 export default function ReportsPage() {
   const [year, setYear] = useState(currentYear.toString())
-  const [quarter, setQuarter] = useState<QuarterSelection>('q1')
+  const [quarter, setQuarter] = useState<QuarterSelection>(getCurrentQuarter())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [overview, setOverview] = useState<ReportOverview | null>(null)
@@ -67,29 +73,18 @@ export default function ReportsPage() {
       try {
         setLoading(true)
         setError(null)
-        const response = await fetch(
-          `/api/reports/overview?year=${encodeURIComponent(year)}&quarter=${encodeURIComponent(quarter)}`,
-          { cache: 'no-store' }
-        )
-        const payload = await response.json()
-        if (!response.ok) {
-          throw new Error(payload?.error || 'Failed to load report overview')
-        }
-        setOverview(payload.data as ReportOverview)
+        
+        // Call ApiService directly on the client to ensure user session is available
+        const overviewData = await ApiService.getReportOverview(Number(year), quarter)
+        setOverview(overviewData)
 
         setLoadingYearly(true)
-        const yearResponse = await fetch(
-          `/api/reports/yearly?year=${encodeURIComponent(year)}`,
-          { cache: 'no-store' }
-        )
-        const yearPayload = await yearResponse.json()
-        if (yearResponse.ok && yearPayload.data) {
-          setYearlyData(yearPayload.data)
-        }
+        const yearlyData = await ApiService.getYearlyReportSummary(Number(year))
+        setYearlyData(yearlyData)
         setLoadingYearly(false)
       } catch (err) {
         console.error('Failed to load report overview:', err)
-        setError('Không thể tải số liệu báo cáo từ Supabase')
+        setError('Không thể tải số liệu báo cáo. Vui lòng kiểm tra lại kết nối.')
       } finally {
         setLoading(false)
       }
@@ -173,7 +168,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1" asChild>
-                  <Link href={`/reports/detail?tab=${report.id}&year=${year}`}>
+                  <Link href={report.id === 'inventory' ? '/inventory' : `/reports/detail?tab=${report.id}&year=${year}`}>
                     Xem chi tiết
                   </Link>
                 </Button>
@@ -195,7 +190,7 @@ export default function ReportsPage() {
           {error && (
             <p className="mb-4 text-sm text-destructive">{error}</p>
           )}
-          <div className="grid gap-6 md:grid-cols-4">
+          <div className="grid gap-6 md:grid-cols-5">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tổng sản lượng</p>
               <p className="text-2xl font-bold">
@@ -230,6 +225,15 @@ export default function ReportsPage() {
               </p>
               <p className="text-xs text-muted-foreground">
                 {loading ? 'Đang tải...' : formatPercent(overview?.profitChangePct ?? null)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Tồn kho</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : `${overview?.inventoryStatus?.lowStockItems ?? 0} mục sắp hết`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : `Tổng số ${overview?.inventoryStatus?.totalItems ?? 0} mặt hàng`}
               </p>
             </div>
           </div>
