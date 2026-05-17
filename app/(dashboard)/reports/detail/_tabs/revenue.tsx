@@ -17,7 +17,8 @@ export function RevenueReportTab({ data, year }: { data: any; year: number }) {
           harvest,
         }
       })
-      .filter((b: any) => b.harvest && new Date(b.harvest.harvestDate || b.harvest.harvest_date).getFullYear() === year)
+      // Lọc theo deliveryDate của lô hàng (không phải harvestDate)
+      .filter((b: any) => b.harvest && new Date(b.deliveryDate || b.delivery_date).getFullYear() === year)
       .map((b: any) => {
         const pond = ponds.find((p: any) => p.id === (b.harvest.pondId || b.harvest.pond_id))
         const pondSpecies = pond ? species.find((s: any) => s.id === pond.speciesId || s.id === pond.species_id) : null
@@ -47,8 +48,9 @@ export function RevenueReportTab({ data, year }: { data: any; year: number }) {
       revenue: 0,
     }))
 
+    // Tổng hợp doanh thu theo tháng GIAO HÀNG (deliveryDate)
     tableData.forEach((row: any) => {
-      const month = row.harvestDate.getMonth()
+      const month = row.deliveryDate.getMonth()
       months[month].revenue += row.revenue
     })
 

@@ -132,8 +132,16 @@ export const ApiService = {
 
     const withinRange = (date: Date, start: Date, end: Date) => date >= start && date < end
 
-    const currentHarvests = harvests.filter((h) => withinRange(h.harvestDate, current.start, current.end))
-    const previousHarvests = harvests.filter((h) => withinRange(h.harvestDate, previous.start, previous.end))
+    const getReportDate = (h: any) => {
+      const batch = batches.find((b: any) => b.harvestId === h.id)
+      if (batch && batch.deliveryDate) {
+        return new Date(batch.deliveryDate)
+      }
+      return new Date(h.harvestDate)
+    }
+
+    const currentHarvests = harvests.filter((h) => withinRange(getReportDate(h), current.start, current.end))
+    const previousHarvests = harvests.filter((h) => withinRange(getReportDate(h), previous.start, previous.end))
 
     const productionCurrent = currentHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
     const productionPrevious = previousHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
@@ -177,6 +185,7 @@ export const ApiService = {
     const costCurrent = calculateCOGS(currentHarvests)
     const costPrevious = calculateCOGS(previousHarvests)
 
+    // Revenue
     const calculateRevenue = (harvestList: typeof harvests) => {
       let totalRev = 0
       for (const h of harvestList) {
@@ -287,6 +296,14 @@ export const ApiService = {
       return totalCost
     }
 
+    const getReportDate = (h: any) => {
+      const batch = batches.find((b: any) => b.harvestId === h.id)
+      if (batch && batch.deliveryDate) {
+        return new Date(batch.deliveryDate)
+      }
+      return new Date(h.harvestDate)
+    }
+
     const calculateRevenue = (harvestList: typeof harvests) => {
       let totalRev = 0
       for (const h of harvestList) {
@@ -301,7 +318,7 @@ export const ApiService = {
 
     for (const q of quarters) {
       const range = getPeriodRange(year, q)
-      const qHarvests = harvests.filter((h) => withinRange(h.harvestDate, range.start, range.end))
+      const qHarvests = harvests.filter((h) => withinRange(getReportDate(h), range.start, range.end))
       const productionKg = qHarvests.reduce((sum, h) => sum + (Number.isFinite(h.totalWeight) ? h.totalWeight : 0), 0)
       const costVnd = calculateCOGS(qHarvests)
       const revenueVnd = calculateRevenue(qHarvests)

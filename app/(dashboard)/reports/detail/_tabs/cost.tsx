@@ -17,7 +17,16 @@ function normalizeText(input: string) {
 }
 
 export function CostReportTab({ data, year }: { data: any; year: number }) {
-  const { harvests, ponds, feedingLogs, treatments, feedTypes, medicines, species } = data
+  const { harvests, batches, ponds, feedingLogs, treatments, feedTypes, medicines, species } = data
+
+  // Helper: lấy deliveryDate của batch tương ứng, fallback về harvestDate
+  const getReportDate = (h: any) => {
+    const batch = (batches || []).find((b: any) => (b.harvestId || b.harvest_id) === h.id)
+    if (batch && (batch.deliveryDate || batch.delivery_date)) {
+      return new Date(batch.deliveryDate || batch.delivery_date)
+    }
+    return new Date(h.harvestDate || h.harvest_date)
+  }
 
   const { chartData, tableData, summary } = useMemo(() => {
     const feedTypeMap = new Map<string, number>(
@@ -31,7 +40,7 @@ export function CostReportTab({ data, year }: { data: any; year: number }) {
       medicines.map((m: any) => [normalizeText(m.name), 150000] as const) // mock price for medicine if missing
     )
 
-    const harvestedThisYear = harvests.filter((h: any) => new Date(h.harvestDate || h.harvest_date).getFullYear() === year)
+    const harvestedThisYear = harvests.filter((h: any) => getReportDate(h).getFullYear() === year)
 
     let totalFeedCost = 0
     let totalMedicineCost = 0
@@ -89,7 +98,8 @@ export function CostReportTab({ data, year }: { data: any; year: number }) {
 
       return {
         id: h.id,
-        date: new Date(h.harvestDate || h.harvest_date),
+        date: getReportDate(h),        // tháng theo deliveryDate
+        harvestDate: new Date(h.harvestDate || h.harvest_date),
         pondName: pond?.name || 'Unknown',
         speciesName: pSpecies?.name || 'Unknown',
         weight,
@@ -116,7 +126,7 @@ export function CostReportTab({ data, year }: { data: any; year: number }) {
         avgCostPerKg: totalProduction > 0 ? Math.round((totalFeedCost + totalMedicineCost + totalSeedCost) / totalProduction) : 0
       }
     }
-  }, [harvests, ponds, feedingLogs, treatments, feedTypes, medicines, species, year])
+  }, [harvests, batches, ponds, feedingLogs, treatments, feedTypes, medicines, species, year])
 
   const formatVnd = (value: number) => {
     return `${Math.round(value).toLocaleString('vi-VN')} đ`

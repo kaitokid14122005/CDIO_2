@@ -20,6 +20,7 @@ import { formatPondLabel } from '@/utils/pond-label'
 import { DatePicker } from '@/components/ui/date-picker'
 
 export default function HarvestPage() {
+  const today = new Date()
   const {
     loading, harvests, batches, ponds,
     selectedHarvest, newBatch,
@@ -80,7 +81,7 @@ export default function HarvestPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Ngày thu hoạch</Label>
-                <DatePicker date={draftHarvestDate} setDate={setDraftHarvestDate} />
+                <DatePicker date={draftHarvestDate} setDate={setDraftHarvestDate} fromDate={today} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
@@ -252,7 +253,7 @@ export default function HarvestPage() {
             </div>
             <div className="grid gap-2">
               <Label>Ngày giao</Label>
-              <DatePicker date={draftDeliveryDate} setDate={setDraftDeliveryDate} />
+              <DatePicker date={draftDeliveryDate} setDate={setDraftDeliveryDate} fromDate={today} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="unitPrice">Giá bán (VNĐ/kg)</Label>

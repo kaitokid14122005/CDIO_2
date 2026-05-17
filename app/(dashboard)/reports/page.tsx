@@ -52,16 +52,10 @@ const reportTypes = [
 ]
 
 const currentYear = new Date().getFullYear()
-const getCurrentQuarter = () => {
-  const month = new Date().getMonth()
-  return `q${Math.floor(month / 3) + 1}` as QuarterSelection
-}
-
 const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => (currentYear + 1 - i).toString())
 
 export default function ReportsPage() {
   const [year, setYear] = useState(currentYear.toString())
-  const [quarter, setQuarter] = useState<QuarterSelection>(getCurrentQuarter())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [overview, setOverview] = useState<ReportOverview | null>(null)
@@ -74,8 +68,8 @@ export default function ReportsPage() {
         setLoading(true)
         setError(null)
         
-        // Call ApiService directly on the client to ensure user session is available
-        const overviewData = await ApiService.getReportOverview(Number(year), quarter)
+        // Always load full-year overview (no quarter filter)
+        const overviewData = await ApiService.getReportOverview(Number(year), 'all')
         setOverview(overviewData)
 
         setLoadingYearly(true)
@@ -90,18 +84,10 @@ export default function ReportsPage() {
       }
     }
     load()
-  }, [year, quarter])
+  }, [year])
 
-  const periodLabel = useMemo(() => {
-    if (quarter === 'all') return `Năm ${year}`
-    const q = quarter.toUpperCase().replace('Q', 'Quý ')
-    return `${q}/${year}`
-  }, [quarter, year])
-
-  const periodDescription = useMemo(() => {
-    if (quarter === 'all') return `Số liệu tổng hợp năm ${year}`
-    return `Số liệu tổng hợp ${quarter.toUpperCase().replace('Q', 'quý ')} năm ${year}`
-  }, [quarter, year])
+  const periodLabel = `Năm ${year}`
+  const periodDescription = `Số liệu tổng hợp cả năm ${year}`
 
   const formatPercent = (value: number | null) => {
     if (value == null || !Number.isFinite(value)) return 'Không có kỳ so sánh'
@@ -132,18 +118,6 @@ export default function ReportsPage() {
               {availableYears.map((y) => (
                 <SelectItem key={y} value={y}>{y}</SelectItem>
               ))}
-            </SelectContent>
-          </Select>
-          <Select value={quarter} onValueChange={(value) => setQuarter(value as QuarterSelection)}>
-            <SelectTrigger className="w-32">
-              <SelectValue placeholder="Quý" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="q1">Quý 1</SelectItem>
-              <SelectItem value="q2">Quý 2</SelectItem>
-              <SelectItem value="q3">Quý 3</SelectItem>
-              <SelectItem value="q4">Quý 4</SelectItem>
-              <SelectItem value="all">Cả năm</SelectItem>
             </SelectContent>
           </Select>
         </div>

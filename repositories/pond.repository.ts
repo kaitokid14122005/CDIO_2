@@ -79,7 +79,7 @@ export const PondRepository = {
     if (pond.cultureStartDate) insertPayload.culture_start_date = pond.cultureStartDate
     if (pond.stockingQuantity) insertPayload.stocking_quantity = pond.stockingQuantity
     const dev = pond.iotDeviceId?.trim()
-    if (dev) insertPayload.iot_device_id = dev
+    insertPayload.iot_device_id = dev ? dev : null
 
     const { data, error } = await supabase
       .from('ponds')

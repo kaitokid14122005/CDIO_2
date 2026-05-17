@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { supabase } from '@/lib/supabase'
 
 export type SensorReading = {
   id: string
@@ -32,8 +33,18 @@ export function useIotDashboard() {
     try {
       if (isManualRefresh) setRefreshing(true)
       setError(null)
+      
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token
+
+      const headers: Record<string, string> = {}
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
       const response = await fetch('/api/iot/readings?limit=120', {
         cache: 'no-store',
+        headers
       })
       const payload = await response.json()
 

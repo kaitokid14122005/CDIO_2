@@ -98,7 +98,6 @@ export default function SettingsPage() {
           <TabsTrigger value="feed">Thức ăn</TabsTrigger>
           <TabsTrigger value="medicine">Thuốc & hóa chất</TabsTrigger>
           <TabsTrigger value="supplier">Nhà cung cấp</TabsTrigger>
-          <TabsTrigger value="thresholds">Ngưỡng cảnh báo</TabsTrigger>
           <TabsTrigger value="farm">Thông tin trang trại</TabsTrigger>
         </TabsList>
 
@@ -478,46 +477,8 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Threshold */}
-        <TabsContent value="threshold">
-          <Card>
-            <CardHeader>
-              <CardTitle>Ngưỡng cảnh báo</CardTitle>
-              <CardDescription>Cấu hình ngưỡng cảnh báo thông số môi trường theo loài nuôi</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Loài nuôi</TableHead>
-                    <TableHead className="text-center">pH Min</TableHead>
-                    <TableHead className="text-center">pH Max</TableHead>
-                    <TableHead className="text-center">DO Min (mg/L)</TableHead>
-                    <TableHead className="text-center">Nhiệt độ Min (°C)</TableHead>
-                    <TableHead className="text-center">Nhiệt độ Max (°C)</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {species.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="text-center">{s.phMin}</TableCell>
-                      <TableCell className="text-center">{s.phMax}</TableCell>
-                      <TableCell className="text-center">{s.doMin}</TableCell>
-                      <TableCell className="text-center">{s.tempMin}</TableCell>
-                      <TableCell className="text-center">{s.tempMax}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditSpecies(s)}><Pencil className="h-4 w-4" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
         
+
         {/* Farm Info */}
         <TabsContent value="farm">
           <Card>

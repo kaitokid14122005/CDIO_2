@@ -7,7 +7,16 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { format } from 'date-fns'
 
 export function ProductionReportTab({ data, year }: { data: any; year: number }) {
-  const { harvests, ponds, species } = data
+  const { harvests, batches, ponds, species } = data
+
+  // Helper: lấy deliveryDate của batch tương ứng, fallback về harvestDate
+  const getReportDate = (h: any) => {
+    const batch = (batches || []).find((b: any) => (b.harvestId || b.harvest_id) === h.id)
+    if (batch && (batch.deliveryDate || batch.delivery_date)) {
+      return new Date(batch.deliveryDate || batch.delivery_date)
+    }
+    return new Date(h.harvestDate || h.harvest_date)
+  }
 
   const chartData = useMemo(() => {
     const months = Array.from({ length: 12 }, (_, i) => ({
@@ -16,7 +25,7 @@ export function ProductionReportTab({ data, year }: { data: any; year: number })
     }))
 
     harvests.forEach((h: any) => {
-      const date = new Date(h.harvestDate || h.harvest_date)
+      const date = getReportDate(h)
       if (date.getFullYear() === year) {
         const month = date.getMonth()
         months[month].production += h.totalWeight || h.total_weight || 0
@@ -24,11 +33,11 @@ export function ProductionReportTab({ data, year }: { data: any; year: number })
     })
 
     return months
-  }, [harvests, year])
+  }, [harvests, batches, year])
 
   const tableData = useMemo(() => {
     return harvests
-      .filter((h: any) => new Date(h.harvestDate || h.harvest_date).getFullYear() === year)
+      .filter((h: any) => getReportDate(h).getFullYear() === year)
       .map((h: any) => {
         const pond = ponds.find((p: any) => p.id === (h.pondId || h.pond_id))
         const pondSpecies = pond ? species.find((s: any) => s.id === pond.speciesId || s.id === pond.species_id) : null
@@ -42,7 +51,8 @@ export function ProductionReportTab({ data, year }: { data: any; year: number })
 
         return {
           id: h.id,
-          date: new Date(h.harvestDate || h.harvest_date),
+          date: getReportDate(h),         // ngày giao hàng (deliveryDate) để hiển thị đúng tháng
+          harvestDate: new Date(h.harvestDate || h.harvest_date),
           pondName: pond?.name || 'Unknown',
           speciesName: pondSpecies?.name || 'Unknown',
           weight: h.totalWeight || h.total_weight || 0,
@@ -53,7 +63,7 @@ export function ProductionReportTab({ data, year }: { data: any; year: number })
         }
       })
       .sort((a: any, b: any) => b.date.getTime() - a.date.getTime())
-  }, [harvests, ponds, species, year])
+  }, [harvests, batches, ponds, species, year])
 
   return (
     <div className="space-y-6">

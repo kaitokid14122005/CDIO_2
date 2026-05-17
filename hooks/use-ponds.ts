@@ -159,7 +159,11 @@ export function usePonds() {
       const msg = String(err?.message ?? '')
       // Parse Supabase error code for friendly message
       if (err?.code === '23505') {
-        setError(`Mã ao "${draftCode.toUpperCase()}" đã tồn tại trong hệ thống. Vui lòng chọn mã ao khác.`)
+        if (/iot_device_id/i.test(msg)) {
+          setError(`Mã thiết bị IoT "${draftIotDeviceId.trim()}" đã được sử dụng ở ao khác. Vui lòng nhập mã thiết bị khác.`)
+        } else {
+          setError(`Mã ao "${draftCode.toUpperCase()}" đã tồn tại trong hệ thống. Vui lòng chọn mã ao khác.`)
+        }
       } else if (err?.code === '23503') {
         setError('Loại giống không hợp lệ. Vui lòng chọn lại.')
       } else if (/iot_device_id/i.test(msg) || err?.code === 'PGRST204') {
