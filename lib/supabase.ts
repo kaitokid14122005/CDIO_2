@@ -68,3 +68,22 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     storage: safeAuthStorage,
   },
 })
+
+// Prevent concurrent getUser() calls from clashing on storage locks in the browser
+let userPromise: ReturnType<typeof supabase.auth.getUser> | null = null
+
+export async function getCurrentUser() {
+  if (userPromise) return userPromise
+  
+  userPromise = supabase.auth.getUser()
+  
+  try {
+    const result = await userPromise
+    return result
+  } finally {
+    // Clear the promise after a tick so subsequent calls (e.g. on page refresh or next action) get fresh data
+    setTimeout(() => {
+      userPromise = null
+    }, 0)
+  }
+}

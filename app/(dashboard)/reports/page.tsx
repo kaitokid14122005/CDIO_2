@@ -21,7 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import type { QuarterSelection, ReportOverview } from '@/services/api'
+import { ApiService, type QuarterSelection } from '@/services/api'
+import type { ReportOverview } from '@/services/api'
 
 const reportTypes = [
   {
@@ -55,7 +56,6 @@ const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => 
 
 export default function ReportsPage() {
   const [year, setYear] = useState(currentYear.toString())
-  const [quarter, setQuarter] = useState<QuarterSelection>('q1')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [overview, setOverview] = useState<ReportOverview | null>(null)
@@ -67,46 +67,27 @@ export default function ReportsPage() {
       try {
         setLoading(true)
         setError(null)
-        const response = await fetch(
-          `/api/reports/overview?year=${encodeURIComponent(year)}&quarter=${encodeURIComponent(quarter)}`,
-          { cache: 'no-store' }
-        )
-        const payload = await response.json()
-        if (!response.ok) {
-          throw new Error(payload?.error || 'Failed to load report overview')
-        }
-        setOverview(payload.data as ReportOverview)
+        
+        // Always load full-year overview (no quarter filter)
+        const overviewData = await ApiService.getReportOverview(Number(year), 'all')
+        setOverview(overviewData)
 
         setLoadingYearly(true)
-        const yearResponse = await fetch(
-          `/api/reports/yearly?year=${encodeURIComponent(year)}`,
-          { cache: 'no-store' }
-        )
-        const yearPayload = await yearResponse.json()
-        if (yearResponse.ok && yearPayload.data) {
-          setYearlyData(yearPayload.data)
-        }
+        const yearlyData = await ApiService.getYearlyReportSummary(Number(year))
+        setYearlyData(yearlyData)
         setLoadingYearly(false)
       } catch (err) {
         console.error('Failed to load report overview:', err)
-        setError('Không thể tải số liệu báo cáo từ Supabase')
+        setError('Không thể tải số liệu báo cáo. Vui lòng kiểm tra lại kết nối.')
       } finally {
         setLoading(false)
       }
     }
     load()
-  }, [year, quarter])
+  }, [year])
 
-  const periodLabel = useMemo(() => {
-    if (quarter === 'all') return `Năm ${year}`
-    const q = quarter.toUpperCase().replace('Q', 'Quý ')
-    return `${q}/${year}`
-  }, [quarter, year])
-
-  const periodDescription = useMemo(() => {
-    if (quarter === 'all') return `Số liệu tổng hợp năm ${year}`
-    return `Số liệu tổng hợp ${quarter.toUpperCase().replace('Q', 'quý ')} năm ${year}`
-  }, [quarter, year])
+  const periodLabel = `Năm ${year}`
+  const periodDescription = `Số liệu tổng hợp cả năm ${year}`
 
   const formatPercent = (value: number | null) => {
     if (value == null || !Number.isFinite(value)) return 'Không có kỳ so sánh'
@@ -139,18 +120,6 @@ export default function ReportsPage() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={quarter} onValueChange={(value) => setQuarter(value as QuarterSelection)}>
-            <SelectTrigger className="w-32">
-              <SelectValue placeholder="Quý" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="q1">Quý 1</SelectItem>
-              <SelectItem value="q2">Quý 2</SelectItem>
-              <SelectItem value="q3">Quý 3</SelectItem>
-              <SelectItem value="q4">Quý 4</SelectItem>
-              <SelectItem value="all">Cả năm</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
@@ -173,7 +142,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1" asChild>
-                  <Link href={`/reports/detail?tab=${report.id}&year=${year}`}>
+                  <Link href={report.id === 'inventory' ? '/inventory' : `/reports/detail?tab=${report.id}&year=${year}`}>
                     Xem chi tiết
                   </Link>
                 </Button>
@@ -195,7 +164,7 @@ export default function ReportsPage() {
           {error && (
             <p className="mb-4 text-sm text-destructive">{error}</p>
           )}
-          <div className="grid gap-6 md:grid-cols-4">
+          <div className="grid gap-6 md:grid-cols-5">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tổng sản lượng</p>
               <p className="text-2xl font-bold">
@@ -230,6 +199,15 @@ export default function ReportsPage() {
               </p>
               <p className="text-xs text-muted-foreground">
                 {loading ? 'Đang tải...' : formatPercent(overview?.profitChangePct ?? null)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Tồn kho</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : `${overview?.inventoryStatus?.lowStockItems ?? 0} mục sắp hết`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : `Tổng số ${overview?.inventoryStatus?.totalItems ?? 0} mặt hàng`}
               </p>
             </div>
           </div>

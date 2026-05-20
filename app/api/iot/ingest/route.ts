@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
+import fs from 'fs'
+import path from 'path'
 
 type IngestPayload = {
   deviceId: string
@@ -111,6 +113,7 @@ type AlertCandidate = {
   min: number
   max: number
   message: string
+  severity: 'warning' | 'error'
 }
 
 function buildAlertCandidates(
@@ -163,6 +166,7 @@ function buildAlertCandidates(
       min: limits.ph.min,
       max: limits.ph.max,
       message: `pH = ${reading.ph.toFixed(2)} vượt ngưỡng`,
+      severity: 'error'
     })
   }
   if (!inRange(reading.dissolved_oxygen, limits.do.min, limits.do.max)) {
@@ -172,6 +176,7 @@ function buildAlertCandidates(
       min: limits.do.min,
       max: limits.do.max,
       message: `DO = ${reading.dissolved_oxygen.toFixed(2)} mg/L vượt ngưỡng`,
+      severity: 'error'
     })
   }
   if (!inRange(reading.temperature, limits.temperature.min, limits.temperature.max)) {
@@ -181,6 +186,7 @@ function buildAlertCandidates(
       min: limits.temperature.min,
       max: limits.temperature.max,
       message: `Nhiệt độ = ${reading.temperature.toFixed(2)}°C vượt ngưỡng`,
+      severity: 'error'
     })
   }
   if (!inRange(reading.salinity, limits.salinity.min, limits.salinity.max)) {
@@ -190,6 +196,7 @@ function buildAlertCandidates(
       min: limits.salinity.min,
       max: limits.salinity.max,
       message: `Độ mặn = ${reading.salinity.toFixed(2)} ppt vượt ngưỡng`,
+      severity: 'error'
     })
   }
 
@@ -201,14 +208,18 @@ async function processAlerts(
   reading: { ph: number; dissolved_oxygen: number; temperature: number; salinity: number },
   measuredAt: Date
 ) {
+  const logFile = path.join(process.cwd(), 'ingest_debug.log')
   // 1. Lấy thông tin ao (tên + loài + ngưỡng tùy chỉnh của ao)
   const { data: pondData } = await supabaseServer
     .from('ponds')
-    .select('id, name, code, ph_min, ph_max, do_min, do_max, temp_min, temp_max, salinity_min, salinity_max, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+    .select('id, name, code, user_id, ph_min, ph_max, do_min, do_max, temp_min, temp_max, salinity_min, salinity_max, species(ph_min, ph_max, do_min, temp_min, temp_max)')
     .eq('id', pondId)
     .single()
 
-  if (!pondData) return // Ao không tồn tại, bỏ qua
+  if (!pondData) {
+    console.error(`[IoT Ingest] Pond not found for id=${pondId}. Check if RLS is blocking supabaseServer (anon key) or if pond exists.`);
+    return 
+  }
 
   const pondName = pondData.name || pondData.code || pondId
   const species = pondData.species as any ?? null
@@ -222,13 +233,11 @@ async function processAlerts(
   }
 
   const candidates = buildAlertCandidates(reading, species, pondOverrides)
+  fs.appendFileSync(logFile, `[${new Date().toISOString()}] Processing pondId=${pondId} candidates=${candidates.length}\n`)
 
   // 2. Với mỗi loại cảnh báo: xóa bản ghi cũ của cùng ao + cùng loại, rồi tạo mới
   //    (tránh tích lũy hàng chục cảnh báo trùng lặp)
   for (const candidate of candidates) {
-    const severity: 'warning' | 'error' =
-      candidate.type === 'ph' || candidate.type === 'temperature' ? 'error' : 'warning'
-
     // Xóa cảnh báo cũ cùng loại của ao này
     await supabaseServer
       .from('alerts')
@@ -237,7 +246,8 @@ async function processAlerts(
       .eq('type', candidate.type)
 
     // Tạo cảnh báo mới
-    await supabaseServer.from('alerts').insert({
+    const { error: insError } = await supabaseServer.from('alerts').insert({
+      user_id: pondData.user_id,
       pond_id: pondId,
       pond_name: pondName,
       type: candidate.type,
@@ -245,9 +255,15 @@ async function processAlerts(
       value: candidate.value,
       min_threshold: candidate.min,
       max_threshold: candidate.max,
-      severity,
+      severity: candidate.severity,
       created_at: measuredAt.toISOString(),
     })
+    
+    if (insError) {
+      fs.appendFileSync(logFile, `[${new Date().toISOString()}] Insert Error: ${JSON.stringify(insError)}\n`)
+    } else {
+      fs.appendFileSync(logFile, `[${new Date().toISOString()}] Inserted alert for ${candidate.type}\n`)
+    }
   }
 
   // 3. Nếu thông số trở lại bình thường → xóa cảnh báo cũ của loại đó

@@ -1,24 +1,66 @@
 import { NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase-server'
 
+import { createClient } from '@supabase/supabase-js'
+
 const inRange = (value: number, min: number, max: number) =>
   Number.isFinite(value) && value >= min && value <= max
 
 export async function GET(request: Request) {
+  const authHeader = request.headers.get('Authorization')
+  if (!authHeader) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  const token = authHeader.replace('Bearer ', '')
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  
+  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  })
+
+  // 1. Get the authenticated user
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  // 2. Fetch ALL ponds belonging to the current user
+  const { data: userPonds } = await supabase
+    .from('ponds')
+    .select('id, code, name, status, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+    .eq('user_id', user.id)
+
+  if (!userPonds || userPonds.length === 0) {
+    return NextResponse.json({
+      data: [],
+      activePonds: []
+    })
+  }
+
+  const pondIds = userPonds.map(p => p.id)
+
   const { searchParams } = new URL(request.url)
-  const pondId = searchParams.get('pondId')
+  const pondIdParam = searchParams.get('pondId')
   const limit = Math.min(Number(searchParams.get('limit') || '100'), 300)
 
-  let query = supabaseServer
+  // 3. Query sensor readings STRICTLY filtered by the user's pond IDs
+  let query = supabase
     .from('sensor_readings')
     .select(
       'id, pond_id, device_id, measured_at, ph, dissolved_oxygen, temperature, salinity, quality_flag'
     )
+    .in('pond_id', pondIds)
     .order('measured_at', { ascending: false })
     .limit(limit)
 
-  if (pondId?.trim()) {
-    query = query.eq('pond_id', pondId.trim())
+  if (pondIdParam?.trim()) {
+    query = query.eq('pond_id', pondIdParam.trim())
   }
 
   const { data, error } = await query
@@ -31,7 +73,6 @@ export async function GET(request: Request) {
   }
 
   const readings = data ?? []
-  const pondIds = [...new Set(readings.map((item) => item.pond_id).filter(Boolean))]
 
   type PondMeta = {
     id: string
@@ -46,38 +87,21 @@ export async function GET(request: Request) {
     } | null
   }
 
-  let pondMap = new Map<string, PondMeta>()
-  if (pondIds.length > 0) {
-    const { data: ponds } = await supabaseServer
-      .from('ponds')
-      .select('id, code, name, species(ph_min, ph_max, do_min, temp_min, temp_max)')
-      .in('id', pondIds)
-
-    for (const pond of ponds ?? []) {
-      pondMap.set(pond.id, {
-        id: pond.id,
-        code: pond.code ?? null,
-        name: pond.name ?? null,
-        species: (pond as any).species ?? null,
-      })
-    }
-  }
-
-  // Build secondary map by pond code so orphaned readings can be recovered
-  // from device naming convention (e.g. ESP32-AO01 -> pond code A01).
-  const { data: allPonds } = await supabaseServer
-    .from('ponds')
-    .select('id, code, name, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+  const pondMap = new Map<string, PondMeta>()
   const pondByCode = new Map<string, PondMeta>()
-  for (const pond of allPonds ?? []) {
+
+  for (const pond of userPonds) {
+    const meta: PondMeta = {
+      id: pond.id,
+      code: pond.code ?? null,
+      name: pond.name ?? null,
+      species: (pond as any).species ?? null,
+    }
+    pondMap.set(pond.id, meta)
+    
     const code = (pond.code ?? '').trim().toUpperCase()
     if (code) {
-      pondByCode.set(code, {
-        id: pond.id,
-        code: pond.code ?? null,
-        name: pond.name ?? null,
-        species: (pond as any).species ?? null,
-      })
+      pondByCode.set(code, meta)
     }
   }
 
@@ -135,5 +159,6 @@ export async function GET(request: Request) {
         pond,
       }
     }),
+    activePonds: userPonds.filter(p => (p as any).status === 'active' || (p as any).status === 'warning') ?? [],
   })
 }

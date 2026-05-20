@@ -44,9 +44,9 @@ export function WaterParamsChart({ data, species, pondName }: WaterParamsChartPr
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Thông số nước 7 ngày</CardTitle>
+            <CardTitle>Lịch sử thông số nước</CardTitle>
             <CardDescription>
-              Biểu đồ thông số pH, DO, nhiệt độ 7 ngày gần nhất
+              Biểu đồ thông số pH, DO, nhiệt độ từ khi bắt đầu thả nuôi
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={handleExport}>

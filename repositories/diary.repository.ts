@@ -2,16 +2,20 @@
 // DIARY REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { FeedingLog, WaterParameter, Treatment, MortalityLog } from '@/models/types'
 
 export const DiaryRepository = {
   // Feeding Logs
   async findFeedingLogs(pondId: string, days: number = 7): Promise<FeedingLog[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('feeding_logs')
       .select('*')
       .eq('pond_id', pondId)
+      .eq('user_id', user.id)
       .order('logged_at', { ascending: false })
       .limit(days)
 
@@ -29,9 +33,13 @@ export const DiaryRepository = {
   },
 
   async createFeedingLog(log: Omit<FeedingLog, 'id' | 'createdAt'>): Promise<FeedingLog> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
     const { data, error } = await supabase
       .from('feeding_logs')
       .insert({
+        user_id: user.id,
         pond_id: log.pondId,
         feed_type: log.feedType,
         amount: log.amount,
@@ -56,9 +64,13 @@ export const DiaryRepository = {
   },
 
   async findFeedingLogsByRange(start: Date, end: Date): Promise<FeedingLog[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('feeding_logs')
       .select('*')
+      .eq('user_id', user.id)
       .gte('logged_at', start.toISOString())
       .lt('logged_at', end.toISOString())
       .order('logged_at', { ascending: false })
@@ -78,10 +90,14 @@ export const DiaryRepository = {
 
   // Water Parameters
   async findWaterParameters(pondId: string, days: number = 7): Promise<WaterParameter[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('water_parameters')
       .select('*')
       .eq('pond_id', pondId)
+      .eq('user_id', user.id)
       .order('measured_at', { ascending: false })
       .limit(days)
 
@@ -101,9 +117,13 @@ export const DiaryRepository = {
   async createWaterParameter(
     param: Omit<WaterParameter, 'id' | 'createdAt'>
   ): Promise<WaterParameter> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
     const { data, error } = await supabase
       .from('water_parameters')
       .insert({
+        user_id: user.id,
         pond_id: param.pondId,
         ph: param.ph,
         dissolved_oxygen: param.dissolvedOxygen,
@@ -129,9 +149,13 @@ export const DiaryRepository = {
 
   // Treatments
   async findAllTreatments(): Promise<Treatment[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('treatments')
       .select('*')
+      .eq('user_id', user.id)
       .order('start_date', { ascending: false })
 
     if (error) throw error
@@ -149,10 +173,14 @@ export const DiaryRepository = {
   },
 
   async findTreatments(pondId: string): Promise<Treatment[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('treatments')
       .select('*')
       .eq('pond_id', pondId)
+      .eq('user_id', user.id)
       .order('start_date', { ascending: false })
 
     if (error) throw error
@@ -170,9 +198,13 @@ export const DiaryRepository = {
   },
 
   async createTreatment(treatment: Omit<Treatment, 'id' | 'createdAt'>): Promise<Treatment> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
     const { data, error } = await supabase
       .from('treatments')
       .insert({
+        user_id: user.id,
         pond_id: treatment.pondId,
         disease_name: treatment.diseaseName,
         medicine_name: treatment.medicineName,
@@ -200,10 +232,14 @@ export const DiaryRepository = {
 
   // Mortality Logs
   async findMortalityLogs(pondId: string): Promise<MortalityLog[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('mortality_logs')
       .select('*')
       .eq('pond_id', pondId)
+      .eq('user_id', user.id)
       .order('logged_at', { ascending: false })
 
     if (error) throw error

@@ -97,20 +97,20 @@ export default function IotDashboardPage() {
             {latestByPond.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                 <div className="min-w-[140px] text-xs text-muted-foreground">
-                  {new Date(item.measured_at).toLocaleString('vi-VN')}
+                  {item.measured_at ? new Date(item.measured_at).toLocaleString('vi-VN') : 'Chưa có dữ liệu'}
                 </div>
                 <span className="text-sm font-medium">
                   {formatPondLabel({ pond: item.pond, pondId: item.pond_id })}
                 </span>
-                <span className="text-sm">pH {item.ph.toFixed(2)}</span>
-                <span className="text-sm">DO {item.dissolved_oxygen.toFixed(2)} mg/L</span>
-                <span className="text-sm">T {item.temperature.toFixed(2)}°C</span>
-                <span className="text-sm">Mặn {item.salinity.toFixed(2)} ppt</span>
+                <span className="text-sm">pH {Number.isNaN(item.ph) ? '-' : item.ph.toFixed(2)}</span>
+                <span className="text-sm">DO {Number.isNaN(item.dissolved_oxygen) ? '-' : item.dissolved_oxygen.toFixed(2)} mg/L</span>
+                <span className="text-sm">T {Number.isNaN(item.temperature) ? '-' : item.temperature.toFixed(2)}°C</span>
+                <span className="text-sm">Mặn {Number.isNaN(item.salinity) ? '-' : item.salinity.toFixed(2)} ppt</span>
                 <Badge
                   variant={item.quality_flag === 'good' ? 'secondary' : 'destructive'}
                   className="ml-auto"
                 >
-                  {item.quality_flag === 'good' ? 'Tốt' : item.quality_flag === 'suspect' ? 'Cảnh báo' : 'Lỗi'}
+                  {item.measured_at === '' ? 'Chưa có' : item.quality_flag === 'good' ? 'Tốt' : item.quality_flag === 'suspect' ? 'Cảnh báo' : 'Lỗi'}
                 </Badge>
               </div>
             ))}

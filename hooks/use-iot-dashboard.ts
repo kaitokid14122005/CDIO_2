@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { supabase } from '@/lib/supabase'
 
 export type SensorReading = {
   id: string
@@ -25,14 +26,25 @@ export function useIotDashboard() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [readings, setReadings] = useState<SensorReading[]>([])
+  const [activePonds, setActivePonds] = useState<any[]>([])
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null)
 
   const fetchReadings = useCallback(async (isManualRefresh = false) => {
     try {
       if (isManualRefresh) setRefreshing(true)
       setError(null)
+      
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token
+
+      const headers: Record<string, string> = {}
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
       const response = await fetch('/api/iot/readings?limit=120', {
         cache: 'no-store',
+        headers
       })
       const payload = await response.json()
 
@@ -41,6 +53,7 @@ export function useIotDashboard() {
       }
 
       setReadings(payload.data ?? [])
+      setActivePonds(payload.activePonds ?? [])
       setLastUpdatedAt(new Date())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Lỗi không xác định')
@@ -69,8 +82,25 @@ export function useIotDashboard() {
       perPond.push(item)
     }
 
+    for (const p of activePonds) {
+      if (!seen.has(p.id) && !seen.has(p.code)) {
+        seen.add(p.id)
+        perPond.push({
+          id: `placeholder-${p.id}`,
+          pond_id: p.id,
+          pond: { id: p.id, code: p.code, name: p.name },
+          measured_at: '',
+          ph: NaN,
+          dissolved_oxygen: NaN,
+          temperature: NaN,
+          salinity: NaN,
+          quality_flag: 'good',
+        } as any)
+      }
+    }
+
     return perPond
-  }, [readings])
+  }, [readings, activePonds])
 
   const stats = useMemo(
     () => ({

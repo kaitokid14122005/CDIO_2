@@ -34,6 +34,7 @@ export default function PondsPage() {
     draftCustomSpecies, setDraftCustomSpecies,
     draftStatus, setDraftStatus,
     draftStockingDate, setDraftStockingDate,
+    draftCultureDate, setDraftCultureDate,
     draftStockingQty, setDraftStockingQty,
     draftIotDeviceId, setDraftIotDeviceId,
     saving, error,
@@ -173,28 +174,33 @@ export default function PondsPage() {
                 <Label htmlFor="iot-device-id">Mã thiết bị IoT (tùy chọn)</Label>
                 <Input
                   id="iot-device-id"
-                  placeholder="VD: ESP32-A09 (trùng deviceId trong payload ingest)"
+                  placeholder="VD: ESP32-A09"
                   value={draftIotDeviceId}
                   onChange={(e) => setDraftIotDeviceId(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Nếu điền, mỗi lần cảm biến gửi đúng <span className="font-medium">deviceId</span> này, dữ liệu và cảnh báo sẽ gắn ao mới giống các ao đã cấu hình.
+                  Dữ liệu cảm biến sẽ tự động gắn vào ao nếu trùng mã thiết bị.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label>Ngày thả giống</Label>
-                  <DatePicker date={draftStockingDate} setDate={setDraftStockingDate} />
-                  {draftStockingDate && (
-                    <p className="text-xs text-muted-foreground">
-                      Ngày bắt đầu nuôi dùng chung với ngày thả:{' '}
-                      <span className="font-medium text-foreground">
-                        {draftStockingDate.toLocaleDateString('vi-VN')}
-                      </span>
-                    </p>
-                  )}
+                  <DatePicker 
+                    date={draftStockingDate} 
+                    setDate={(date) => {
+                      setDraftStockingDate(date)
+                      if (date) setDraftCultureDate(date)
+                    }} 
+                  />
                 </div>
+                <div className="grid gap-2">
+                  <Label>Ngày bắt đầu nuôi</Label>
+                  <DatePicker date={draftCultureDate} setDate={setDraftCultureDate} />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="stocking-qty">Số lượng thả (con)</Label>
                   <Input

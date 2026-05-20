@@ -22,12 +22,12 @@ export function useHarvest() {
   const [selectedHarvest, setSelectedHarvest] = useState<Harvest | null>(null)
   const [newBatch, setNewBatch] = useState<Batch | null>(null)
   const [draftCustomerName, setDraftCustomerName] = useState('')
-  const [draftDeliveryDate, setDraftDeliveryDate] = useState<Date | undefined>()
+  const [draftDeliveryDate, setDraftDeliveryDate] = useState<Date | undefined>(new Date())
   const [draftUnitPrice, setDraftUnitPrice] = useState<string>('120000')
   
   // Harvest Draft State
   const [draftPondId, setDraftPondId] = useState('')
-  const [draftHarvestDate, setDraftHarvestDate] = useState<Date | undefined>()
+  const [draftHarvestDate, setDraftHarvestDate] = useState<Date | undefined>(new Date())
   const [draftWeight, setDraftWeight] = useState<string>('')
   const [draftSize, setDraftSize] = useState<string>('')
   const [draftSurvivalRate, setDraftSurvivalRate] = useState<string>('85')
@@ -60,7 +60,7 @@ export function useHarvest() {
   const handleOpenBatchDialog = (harvest: Harvest) => {
     setSelectedHarvest(harvest)
     setDraftCustomerName('')
-    setDraftDeliveryDate(undefined)
+    setDraftDeliveryDate(new Date())
     setDraftUnitPrice('120000')
     setBatchDialogOpen(true)
   }
@@ -128,7 +128,7 @@ export function useHarvest() {
       
       // Reset form
       setDraftPondId('')
-      setDraftHarvestDate(undefined)
+      setDraftHarvestDate(new Date())
       setDraftWeight('')
       setDraftSize('')
       setDraftSurvivalRate('85')

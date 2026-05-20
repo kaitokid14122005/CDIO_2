@@ -50,17 +50,29 @@ export default function SettingsPage() {
     draftMedType, setDraftMedType,
     draftMedUsage, setDraftMedUsage,
     draftMedWithdrawal, setDraftMedWithdrawal,
+    draftMedPrice, setDraftMedPrice,
 
     draftSupName, setDraftSupName,
     draftSupType, setDraftSupType,
     draftSupPhone, setDraftSupPhone,
     draftSupAddress, setDraftSupAddress,
 
+    draftFarmName, setDraftFarmName,
+    draftFarmAddress, setDraftFarmAddress,
+    draftFarmPhone, setDraftFarmPhone,
+    draftFarmManager, setDraftFarmManager,
+
     handleCreateSpecies,
     handleCreateFeed,
     handleCreateMedicine,
     handleCreateSupplier,
+    handleUpdateFarm,
     handleExportSpecies,
+
+    editingId, setEditingId,
+    handleEditSpecies, handleEditFeed, handleEditMedicine, handleEditSupplier,
+    handleDeleteSpecies, handleDeleteFeed, handleDeleteMedicine, handleDeleteSupplier,
+    resetSpeciesDraft,
   } = useSettings()
 
   if (loading) {
@@ -84,9 +96,9 @@ export default function SettingsPage() {
         <TabsList>
           <TabsTrigger value="species">Loài nuôi</TabsTrigger>
           <TabsTrigger value="feed">Thức ăn</TabsTrigger>
-          <TabsTrigger value="medicine">Thuốc &amp; Hóa chất</TabsTrigger>
+          <TabsTrigger value="medicine">Thuốc & hóa chất</TabsTrigger>
           <TabsTrigger value="supplier">Nhà cung cấp</TabsTrigger>
-          <TabsTrigger value="threshold">Ngưỡng cảnh báo</TabsTrigger>
+          <TabsTrigger value="farm">Thông tin trang trại</TabsTrigger>
         </TabsList>
 
         {/* Species */}
@@ -108,7 +120,7 @@ export default function SettingsPage() {
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Thêm loài nuôi mới</DialogTitle>
+                        <DialogTitle>{editingId ? 'Cập nhật loài nuôi' : 'Thêm loài nuôi mới'}</DialogTitle>
                         <DialogDescription>Nhập thông tin loài nuôi và ngưỡng cảnh báo</DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
@@ -142,8 +154,8 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <DialogFooter>
-                        <Button variant="outline" onClick={() => setSpeciesDialogOpen(false)}>Hủy</Button>
-                        <Button onClick={handleCreateSpecies}>Lưu</Button>
+                        <Button variant="outline" onClick={() => { setSpeciesDialogOpen(false); setEditingId(null); resetSpeciesDraft(); }}>Hủy</Button>
+                        <Button onClick={handleCreateSpecies}>{editingId ? 'Cập nhật' : 'Lưu'}</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -170,7 +182,7 @@ export default function SettingsPage() {
                       <TableCell className="text-center">{s.tempMin} - {s.tempMax}°C</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditSpecies(s)}>
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <AlertDialog>
@@ -186,7 +198,7 @@ export default function SettingsPage() {
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Hủy</AlertDialogCancel>
-                                <AlertDialogAction className="bg-destructive text-destructive-foreground">Xóa</AlertDialogAction>
+                                <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => handleDeleteSpecies(s.id)}>Xóa</AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
@@ -215,7 +227,7 @@ export default function SettingsPage() {
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Thêm thức ăn mới</DialogTitle>
+                      <DialogTitle>{editingId ? 'Cập nhật thức ăn' : 'Thêm thức ăn mới'}</DialogTitle>
                       <DialogDescription>Nhập thông tin thức ăn</DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -239,8 +251,8 @@ export default function SettingsPage() {
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setFeedDialogOpen(false)}>Hủy</Button>
-                      <Button onClick={handleCreateFeed}>Lưu</Button>
+                      <Button variant="outline" onClick={() => { setFeedDialogOpen(false); setEditingId(null); }}>Hủy</Button>
+                      <Button onClick={handleCreateFeed}>{editingId ? 'Cập nhật' : 'Lưu'}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -266,8 +278,8 @@ export default function SettingsPage() {
                       <TableCell className="text-right">{feed.price?.toLocaleString() || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditFeed(feed)}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFeed(feed.id)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -293,7 +305,7 @@ export default function SettingsPage() {
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Thêm thuốc &amp; hóa chất mới</DialogTitle>
+                      <DialogTitle>{editingId ? 'Cập nhật thuốc' : 'Thêm thuốc & hóa chất mới'}</DialogTitle>
                       <DialogDescription>Nhập thông tin sử dụng</DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -320,14 +332,20 @@ export default function SettingsPage() {
                         <Label htmlFor="medUsage">Công dụng</Label>
                         <Input id="medUsage" placeholder="Nhập công dụng" value={draftMedUsage} onChange={(e) => setDraftMedUsage(e.target.value)} />
                       </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="medWithdrawal">Thời gian cách ly (ngày)</Label>
-                        <Input id="medWithdrawal" type="number" placeholder="0" value={draftMedWithdrawal} onChange={(e) => setDraftMedWithdrawal(e.target.value)} />
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                          <Label htmlFor="medWithdrawal">Thời gian cách ly (ngày)</Label>
+                          <Input id="medWithdrawal" type="number" placeholder="0" value={draftMedWithdrawal} onChange={(e) => setDraftMedWithdrawal(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                          <Label>Giá (VND/đơn vị)</Label>
+                          <Input type="number" placeholder="50000" value={draftMedPrice} onChange={(e) => setDraftMedPrice(e.target.value)} />
+                        </div>
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setMedicineDialogOpen(false)}>Hủy</Button>
-                      <Button onClick={handleCreateMedicine}>Lưu</Button>
+                      <Button variant="outline" onClick={() => { setMedicineDialogOpen(false); setEditingId(null); }}>Hủy</Button>
+                      <Button onClick={handleCreateMedicine}>{editingId ? 'Cập nhật' : 'Lưu'}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -341,6 +359,7 @@ export default function SettingsPage() {
                     <TableHead>Loại</TableHead>
                     <TableHead>Công dụng</TableHead>
                     <TableHead className="text-center">Thời gian cách ly</TableHead>
+                    <TableHead className="text-right">Giá (VND)</TableHead>
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -355,10 +374,11 @@ export default function SettingsPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">{med.usage || '-'}</TableCell>
                       <TableCell className="text-center">{med.withdrawalPeriod ? `${med.withdrawalPeriod} ngày` : '-'}</TableCell>
+                      <TableCell className="text-right">{med.price?.toLocaleString() || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditMedicine(med)}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteMedicine(med.id)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -384,7 +404,7 @@ export default function SettingsPage() {
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Thêm nhà cung cấp mới</DialogTitle>
+                      <DialogTitle>{editingId ? 'Cập nhật nhà cung cấp' : 'Thêm nhà cung cấp mới'}</DialogTitle>
                       <DialogDescription>Nhập thông tin liên hệ</DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -416,8 +436,8 @@ export default function SettingsPage() {
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setSupplierDialogOpen(false)}>Hủy</Button>
-                      <Button onClick={handleCreateSupplier}>Lưu</Button>
+                      <Button variant="outline" onClick={() => { setSupplierDialogOpen(false); setEditingId(null); }}>Hủy</Button>
+                      <Button onClick={handleCreateSupplier}>{editingId ? 'Cập nhật' : 'Lưu'}</Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -445,8 +465,8 @@ export default function SettingsPage() {
                       <TableCell className="text-muted-foreground">{sup.address || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditSupplier(sup)}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteSupplier(sup.id)}><Trash2 className="h-4 w-4" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -457,42 +477,39 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Threshold */}
-        <TabsContent value="threshold">
+        
+
+        {/* Farm Info */}
+        <TabsContent value="farm">
           <Card>
             <CardHeader>
-              <CardTitle>Ngưỡng cảnh báo</CardTitle>
-              <CardDescription>Cấu hình ngưỡng cảnh báo thông số môi trường theo loài nuôi</CardDescription>
+              <CardTitle>Thông tin nguồn gốc trang trại</CardTitle>
+              <CardDescription>Thông tin này sẽ hiển thị trên tem truy xuất nguồn gốc</CardDescription>
             </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Loài nuôi</TableHead>
-                    <TableHead className="text-center">pH Min</TableHead>
-                    <TableHead className="text-center">pH Max</TableHead>
-                    <TableHead className="text-center">DO Min (mg/L)</TableHead>
-                    <TableHead className="text-center">Nhiệt độ Min (°C)</TableHead>
-                    <TableHead className="text-center">Nhiệt độ Max (°C)</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {species.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="text-center">{s.phMin}</TableCell>
-                      <TableCell className="text-center">{s.phMax}</TableCell>
-                      <TableCell className="text-center">{s.doMin}</TableCell>
-                      <TableCell className="text-center">{s.tempMin}</TableCell>
-                      <TableCell className="text-center">{s.tempMax}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" className="h-8 w-8"><Pencil className="h-4 w-4" /></Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <CardContent className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="farmName">Tên trang trại</Label>
+                  <Input id="farmName" placeholder="Ví dụ: Trang trại Minh Phát" value={draftFarmName} onChange={(e) => setDraftFarmName(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="farmManager">Chủ trang trại / Quản lý</Label>
+                  <Input id="farmManager" placeholder="Nhập tên người quản lý" value={draftFarmManager} onChange={(e) => setDraftFarmManager(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="farmPhone">Số điện thoại</Label>
+                  <Input id="farmPhone" placeholder="Nhập số điện thoại" value={draftFarmPhone} onChange={(e) => setDraftFarmPhone(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="farmAddress">Địa chỉ</Label>
+                  <Input id="farmAddress" placeholder="Nhập địa chỉ chi tiết" value={draftFarmAddress} onChange={(e) => setDraftFarmAddress(e.target.value)} />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Button onClick={handleUpdateFarm}>
+                  Lưu thay đổi
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

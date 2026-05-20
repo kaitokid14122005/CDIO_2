@@ -18,9 +18,11 @@ interface DatePickerProps {
   date?: Date
   setDate: (date?: Date) => void
   placeholder?: string
+  fromDate?: Date
+  toDate?: Date
 }
 
-export function DatePicker({ date, setDate, placeholder = 'Chọn ngày' }: DatePickerProps) {
+export function DatePicker({ date, setDate, placeholder = 'Chọn ngày', fromDate, toDate }: DatePickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -42,6 +44,8 @@ export function DatePicker({ date, setDate, placeholder = 'Chọn ngày' }: Date
           onSelect={setDate}
           initialFocus
           locale={vi}
+          fromDate={fromDate}
+          toDate={toDate}
         />
       </PopoverContent>
     </Popover>

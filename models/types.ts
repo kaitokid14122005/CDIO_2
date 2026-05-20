@@ -39,6 +39,7 @@ export interface Pond {
   status: PondStatus
   area: number // m²
   stockingDate?: Date
+  cultureStartDate?: Date
   stockingQuantity?: number
   daysInCulture?: number
   createdAt: Date
@@ -156,6 +157,7 @@ export interface Medicine {
   type: 'antibiotic' | 'vitamin' | 'probiotic' | 'chemical' | 'other'
   usage?: string
   withdrawalPeriod?: number // days
+  price?: number
   createdAt: Date
 }
 

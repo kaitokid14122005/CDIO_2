@@ -21,13 +21,14 @@ export default function DiaryPage() {
   const {
     loading, error, saving,
     ponds, selectedPondId, setSelectedPondId, currentPond,
-    feedingLogs, waterParams, treatments, waterChartData,
+    feedingLogs, waterParams, treatments, waterChartData, feedTypes,
 
     feedingDialogOpen, setFeedingDialogOpen,
     draftFeedType, setDraftFeedType,
     draftAmount, setDraftAmount,
     draftSession, setDraftSession,
     draftFeedNotes, setDraftFeedNotes,
+    draftFeedDate, setDraftFeedDate,
     handleSaveFeeding,
 
     waterDialogOpen, setWaterDialogOpen,
@@ -35,6 +36,7 @@ export default function DiaryPage() {
     draftDo, setDraftDo,
     draftTemp, setDraftTemp,
     draftSalinity, setDraftSalinity,
+    draftWaterDate, setDraftWaterDate,
     handleSaveWater,
 
     diseaseDialogOpen, setDiseaseDialogOpen,
@@ -114,13 +116,26 @@ export default function DiaryPage() {
                         <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                          <Label>Loại thức ăn *</Label>
-                          <Input
-                            placeholder="Nhập loại thức ăn"
-                            value={draftFeedType}
-                            onChange={(e) => setDraftFeedType(e.target.value)}
-                          />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="grid gap-2">
+                            <Label>Ngày *</Label>
+                            <DatePicker date={draftFeedDate} setDate={setDraftFeedDate} />
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Loại thức ăn *</Label>
+                            <Select value={draftFeedType} onValueChange={setDraftFeedType}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Chọn thức ăn" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {feedTypes.map((type) => (
+                                  <SelectItem key={type.id} value={type.name}>
+                                    {type.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">
@@ -172,7 +187,7 @@ export default function DiaryPage() {
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle>Lịch sử 7 ngày</CardTitle>
+                  <CardTitle>Lịch sử nuôi</CardTitle>
                   <Button variant="outline" size="sm" onClick={handleExportFeeding}>
                     <FileDown className="mr-2 h-4 w-4" />Xuất Excel
                   </Button>
@@ -250,6 +265,10 @@ export default function DiaryPage() {
                             <Input type="number" step="0.1" placeholder="15.0" value={draftSalinity} onChange={(e) => setDraftSalinity(e.target.value)} />
                           </div>
                         </div>
+                        <div className="grid gap-2">
+                          <Label>Ngày đo *</Label>
+                          <DatePicker date={draftWaterDate} setDate={setDraftWaterDate} />
+                        </div>
                       </div>
                       <DialogFooter>
                         <Button variant="outline" onClick={() => setWaterDialogOpen(false)}>Hủy</Button>
@@ -272,7 +291,7 @@ export default function DiaryPage() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle>Biểu đồ thông số 7 ngày</CardTitle>
+                  <CardTitle>Biểu đồ lịch sử thông số</CardTitle>
                   <Button variant="outline" size="sm" onClick={handleExportWater}>
                     <FileDown className="mr-2 h-4 w-4" />Xuất Excel
                   </Button>
