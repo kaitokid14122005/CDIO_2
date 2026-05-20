@@ -64,7 +64,7 @@ function ReportDetailContent() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.push('/reports')}>
+          <Button variant="ghost" size="icon" onClick={() => router.push('/reports')} aria-label="Quay lại">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
@@ -86,15 +86,30 @@ function ReportDetailContent() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="grid w-full grid-cols-3 lg:w-[450px]">
-          <TabsTrigger value="production" className="flex items-center gap-2">
+          <TabsTrigger
+            value="production"
+            className="flex items-center gap-2"
+            tabIndex={0}
+            aria-expanded={activeTab === 'production'}
+          >
             <BarChart3 className="h-4 w-4" />
             <span className="hidden sm:inline">Sản lượng</span>
           </TabsTrigger>
-          <TabsTrigger value="revenue" className="flex items-center gap-2">
+          <TabsTrigger
+            value="revenue"
+            className="flex items-center gap-2"
+            tabIndex={0}
+            aria-expanded={activeTab === 'revenue'}
+          >
             <TrendingUp className="h-4 w-4" />
             <span className="hidden sm:inline">Doanh thu</span>
           </TabsTrigger>
-          <TabsTrigger value="cost" className="flex items-center gap-2">
+          <TabsTrigger
+            value="cost"
+            className="flex items-center gap-2"
+            tabIndex={0}
+            aria-expanded={activeTab === 'cost'}
+          >
             <DollarSign className="h-4 w-4" />
             <span className="hidden sm:inline">Chi phí</span>
           </TabsTrigger>

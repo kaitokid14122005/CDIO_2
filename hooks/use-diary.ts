@@ -28,6 +28,7 @@ export function useDiary() {
   const [draftAmount, setDraftAmount] = useState('')
   const [draftSession, setDraftSession] = useState<'morning' | 'afternoon' | 'evening'>('morning')
   const [draftFeedNotes, setDraftFeedNotes] = useState('')
+  const [draftFeedDate, setDraftFeedDate] = useState<Date | undefined>(new Date())
 
   // Water draft
   const [draftPh, setDraftPh] = useState('')
@@ -115,8 +116,8 @@ export function useDiary() {
 
   // ---- Save Feeding Log ----
   const handleSaveFeeding = async () => {
-    if (!selectedPondId || !draftFeedType.trim() || !draftAmount) {
-      setError('Vui lòng nhập loại thức ăn và khối lượng')
+    if (!selectedPondId || !draftFeedType.trim() || !draftAmount || !draftFeedDate) {
+      setError('Vui lòng nhập ngày, loại thức ăn và khối lượng')
       return
     }
     try {
@@ -128,7 +129,7 @@ export function useDiary() {
         amount: Number(draftAmount),
         session: draftSession,
         notes: draftFeedNotes,
-        loggedAt: new Date(),
+        loggedAt: draftFeedDate,
       })
       await reloadPondData()
       setFeedingDialogOpen(false)
@@ -136,6 +137,7 @@ export function useDiary() {
       setDraftAmount('')
       setDraftSession('morning')
       setDraftFeedNotes('')
+      setDraftFeedDate(new Date())
     } catch (err) {
       console.error('Failed to save feeding log:', err)
       setError('Không thể lưu nhật ký cho ăn')
@@ -254,6 +256,7 @@ export function useDiary() {
     draftAmount, setDraftAmount,
     draftSession, setDraftSession,
     draftFeedNotes, setDraftFeedNotes,
+    draftFeedDate, setDraftFeedDate,
     handleSaveFeeding,
 
     waterDialogOpen, setWaterDialogOpen,

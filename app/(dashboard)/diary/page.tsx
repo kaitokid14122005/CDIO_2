@@ -28,6 +28,7 @@ export default function DiaryPage() {
     draftAmount, setDraftAmount,
     draftSession, setDraftSession,
     draftFeedNotes, setDraftFeedNotes,
+    draftFeedDate, setDraftFeedDate,
     handleSaveFeeding,
 
     waterDialogOpen, setWaterDialogOpen,
@@ -115,20 +116,26 @@ export default function DiaryPage() {
                         <DialogDescription>Ao: {currentPond?.name}</DialogDescription>
                       </DialogHeader>
                       <div className="grid gap-4 py-4">
-                        <div className="grid gap-2">
-                          <Label>Loại thức ăn *</Label>
-                          <Select value={draftFeedType} onValueChange={setDraftFeedType}>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Chọn loại thức ăn" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {feedTypes.map((type) => (
-                                <SelectItem key={type.id} value={type.name}>
-                                  {type.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="grid gap-2">
+                            <Label>Ngày *</Label>
+                            <DatePicker date={draftFeedDate} setDate={setDraftFeedDate} />
+                          </div>
+                          <div className="grid gap-2">
+                            <Label>Loại thức ăn *</Label>
+                            <Select value={draftFeedType} onValueChange={setDraftFeedType}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Chọn thức ăn" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {feedTypes.map((type) => (
+                                  <SelectItem key={type.id} value={type.name}>
+                                    {type.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="grid gap-2">

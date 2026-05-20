@@ -160,6 +160,14 @@ export const PondRepository = {
       })
       .eq('id', pondId)
 
+  },
+
+  async updateStatus(pondId: string, status: PondStatus): Promise<void> {
+    const { error } = await supabase
+      .from('ponds')
+      .update({ status })
+      .eq('id', pondId)
+
     if (error) throw error
   }
 }

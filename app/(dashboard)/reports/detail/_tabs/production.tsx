@@ -40,7 +40,8 @@ export function ProductionReportTab({ data, year }: { data: any; year: number })
       .filter((h: any) => getReportDate(h).getFullYear() === year)
       .map((h: any) => {
         const pond = ponds.find((p: any) => p.id === (h.pondId || h.pond_id))
-        const pondSpecies = pond ? species.find((s: any) => s.id === pond.speciesId || s.id === pond.species_id) : null
+        // Ưu tiên species đã join sẵn trong pond (tránh bị mất do dedup theo tên)
+        const pondSpecies = pond?.species ?? (pond ? species.find((s: any) => s.id === pond.speciesId || s.id === pond.species_id) : null)
         
         let daysInCulture = 0
         if (pond && pond.stockingDate) {

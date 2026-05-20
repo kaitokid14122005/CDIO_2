@@ -341,6 +341,7 @@ export const ApiService = {
   getPondById: PondRepository.findById.bind(PondRepository),
   createPond: PondRepository.create.bind(PondRepository),
   updatePondThresholds: PondRepository.updateThresholds.bind(PondRepository),
+  updatePondStatus: PondRepository.updateStatus.bind(PondRepository),
 
   // ---- Water Parameters ----
   getWaterParameters: DiaryRepository.findWaterParameters.bind(DiaryRepository),

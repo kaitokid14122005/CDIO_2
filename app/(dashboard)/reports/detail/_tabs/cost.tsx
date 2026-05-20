@@ -49,7 +49,8 @@ export function CostReportTab({ data, year }: { data: any; year: number }) {
 
     const tData = harvestedThisYear.map((h: any) => {
       const pond = ponds.find((p: any) => p.id === (h.pondId || h.pond_id))
-      const pSpecies = pond ? species.find((s: any) => s.id === (pond.speciesId || pond.species_id)) : null
+      // Ưu tiên species đã join sẵn trong pond (tránh bị mất do dedup theo tên)
+      const pSpecies = pond?.species ?? (pond ? species.find((s: any) => s.id === (pond.speciesId || pond.species_id)) : null)
       
       let pondFeedCost = 0
       let pondMedicineCost = 0

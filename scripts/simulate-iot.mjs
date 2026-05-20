@@ -75,31 +75,31 @@ async function main() {
   
   // Helper to get active ponds if IOT_POND_ID is 'ALL'
   async function getPonds() {
-    if (pondIdEnv !== 'ALL') return [pondIdEnv]
+    if (pondIdEnv !== 'ALL') return [{ id: pondIdEnv, code: pondIdEnv }]
     try {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      if (!supabaseUrl || !supabaseKey) return ['A01']
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+      if (!supabaseUrl || !serviceKey) return [{ id: 'A01', code: 'A01' }]
       
-      const res = await fetch(`${supabaseUrl}/rest/v1/ponds?select=code&status=eq.active`, {
-        headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+      const res = await fetch(`${supabaseUrl}/rest/v1/ponds?select=id,code&status=eq.active`, {
+        headers: { 'apikey': serviceKey, 'Authorization': `Bearer ${serviceKey}`, 'Prefer': 'return=representation' }
       })
       const data = await res.json()
-      return data.map(p => p.code)
+      return data
     } catch (e) {
-      return ['A01']
+      return [{ id: 'A01', code: 'A01' }]
     }
   }
 
   while (true) {
     const pondsToSimulate = await getPonds()
     
-    for (const pId of pondsToSimulate) {
+    for (const pond of pondsToSimulate) {
       count += 1
       try {
         const payload = makePayload()
-        payload.pondId = pId
-        payload.deviceId = `SIM-${pId}`
+        payload.pondId = pond.id
+        payload.deviceId = `SIM-${pond.code}`
         
         // Optional: Trigger bad data for testing alerts
         if (process.env.IOT_BAD_DATA === 'true' && Math.random() < 0.3) {
@@ -118,11 +118,11 @@ async function main() {
 
         const text = await response.text()
         console.log(
-          `[${new Date().toLocaleTimeString('vi-VN')}] pond=${pId} status=${response.status} body=${text}`
+          `[${new Date().toLocaleTimeString('vi-VN')}] pond=${pond.code} status=${response.status} body=${text}`
         )
       } catch (err) {
         console.error(
-          `[${new Date().toLocaleTimeString('vi-VN')}] request failed for ${pId}:`,
+          `[${new Date().toLocaleTimeString('vi-VN')}] request failed for ${pond.code}:`,
           err?.message || err
         )
       }
