@@ -3,7 +3,7 @@
 // ============================================
 
 import { supabase, getCurrentUser } from '@/lib/supabase'
-import type { Pond } from '@/models/types'
+import type { Pond, PondStatus } from '@/models/types'
 import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
