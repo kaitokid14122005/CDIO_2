@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { AuthService } from '@/services/auth.service'
 
-export default function AuthCallbackPage() {
+function AuthCallbackContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
@@ -65,5 +65,20 @@ export default function AuthCallbackPage() {
         )}
       </div>
     </div>
+  )
+}
+
+export default function AuthCallbackPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] px-6">
+        <div className="w-full max-w-md rounded-xl border border-[#D6E4E5] bg-white p-6 text-center">
+          <h1 className="text-lg font-bold text-[#2C3E50]">Đang hoàn tất quá trình xác thực...</h1>
+          <p className="mt-2 text-sm text-slate-600">Vui lòng chờ trong giây lát.</p>
+        </div>
+      </div>
+    }>
+      <AuthCallbackContent />
+    </Suspense>
   )
 }

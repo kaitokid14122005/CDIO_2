@@ -2,14 +2,19 @@
 // POND REPOSITORY - Data Access Layer (Supabase)
 // ============================================
 
-import { supabase } from '@/lib/supabase'
+import { supabase, getCurrentUser } from '@/lib/supabase'
 import type { Pond } from '@/models/types'
+import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
   async findAll(status?: string): Promise<Pond[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     let query = supabase
       .from('ponds')
       .select('*, species(*)')
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
     if (status && status !== 'all') {
@@ -23,10 +28,14 @@ export const PondRepository = {
   },
 
   async findById(id: string): Promise<Pond | undefined> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return undefined
+
     const { data, error } = await supabase
       .from('ponds')
       .select('*, species(*)')
       .eq('id', id)
+      .eq('user_id', user.id)
       .single()
 
     if (error) {
@@ -38,9 +47,13 @@ export const PondRepository = {
   },
 
   async findActive(): Promise<Pond[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
     const { data, error } = await supabase
       .from('ponds')
       .select('*, species(*)')
+      .eq('user_id', user.id)
       .in('status', ['active', 'warning'])
       .order('created_at', { ascending: false })
 
@@ -49,22 +62,35 @@ export const PondRepository = {
   },
 
   async create(pond: Omit<Pond, 'id' | 'createdAt'>): Promise<Pond> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const insertPayload: any = {
+      user_id: user.id,
+      code: pond.code,
+      name: pond.name,
+      species_id: pond.speciesId,
+      status: pond.status,
+      area: pond.area,
+      farm_id: user.id, // Using user ID as farm ID
+    }
+    
+    if (pond.stockingDate) insertPayload.stocking_date = pond.stockingDate
+    if (pond.cultureStartDate) insertPayload.culture_start_date = pond.cultureStartDate
+    if (pond.stockingQuantity) insertPayload.stocking_quantity = pond.stockingQuantity
+    const dev = pond.iotDeviceId?.trim()
+    insertPayload.iot_device_id = dev ? dev : null
+
     const { data, error } = await supabase
       .from('ponds')
-      .insert({
-        farm_id: pond.farmId,
-        code: pond.code,
-        name: pond.name,
-        species_id: pond.speciesId,
-        status: pond.status,
-        area: pond.area,
-        stocking_date: pond.stockingDate,
-        stocking_quantity: pond.stockingQuantity,
-      })
+      .insert(insertPayload)
       .select()
       .single()
 
-    if (error) throw error
+    if (error) {
+      console.error('[PondRepository.create] Supabase error:', JSON.stringify(error, null, 2))
+      throw error
+    }
     return this.mapToModel(data)
   },
 
@@ -90,8 +116,58 @@ export const PondRepository = {
       status: dbPond.status,
       area: dbPond.area,
       stockingDate: dbPond.stocking_date ? new Date(dbPond.stocking_date) : undefined,
+      cultureStartDate: dbPond.culture_start_date ? new Date(dbPond.culture_start_date) : undefined,
       stockingQuantity: dbPond.stocking_quantity,
+      daysInCulture: computeDaysInCulture(dbPond.culture_start_date ?? dbPond.stocking_date ?? null),
       createdAt: new Date(dbPond.created_at),
+      // Custom thresholds
+      phMin: dbPond.ph_min != null ? Number(dbPond.ph_min) : undefined,
+      phMax: dbPond.ph_max != null ? Number(dbPond.ph_max) : undefined,
+      doMin: dbPond.do_min != null ? Number(dbPond.do_min) : undefined,
+      doMax: dbPond.do_max != null ? Number(dbPond.do_max) : undefined,
+      tempMin: dbPond.temp_min != null ? Number(dbPond.temp_min) : undefined,
+      tempMax: dbPond.temp_max != null ? Number(dbPond.temp_max) : undefined,
+      salinityMin: dbPond.salinity_min != null ? Number(dbPond.salinity_min) : undefined,
+      salinityMax: dbPond.salinity_max != null ? Number(dbPond.salinity_max) : undefined,
+      iotDeviceId: dbPond.iot_device_id ?? undefined,
     }
+  },
+
+  async updateThresholds(
+    pondId: string,
+    thresholds: {
+      phMin?: number | null
+      phMax?: number | null
+      doMin?: number | null
+      doMax?: number | null
+      tempMin?: number | null
+      tempMax?: number | null
+      salinityMin?: number | null
+      salinityMax?: number | null
+    }
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('ponds')
+      .update({
+        ph_min: thresholds.phMin ?? null,
+        ph_max: thresholds.phMax ?? null,
+        do_min: thresholds.doMin ?? null,
+        do_max: thresholds.doMax ?? null,
+        temp_min: thresholds.tempMin ?? null,
+        temp_max: thresholds.tempMax ?? null,
+        salinity_min: thresholds.salinityMin ?? null,
+        salinity_max: thresholds.salinityMax ?? null,
+      })
+      .eq('id', pondId)
+
+  },
+
+  async updateStatus(pondId: string, status: PondStatus): Promise<void> {
+    const { error } = await supabase
+      .from('ponds')
+      .update({ status })
+      .eq('id', pondId)
+
+    if (error) throw error
   }
 }

@@ -1,6 +1,9 @@
 'use client'
 
+import Link from 'next/link'
+
 import { FileDown, BarChart3, TrendingUp, DollarSign, Package } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -10,6 +13,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { ApiService, type QuarterSelection } from '@/services/api'
+import type { ReportOverview } from '@/services/api'
 
 const reportTypes = [
   {
@@ -38,7 +51,57 @@ const reportTypes = [
   },
 ]
 
+const currentYear = new Date().getFullYear()
+const availableYears = Array.from({ length: currentYear - 2023 + 2 }, (_, i) => (currentYear + 1 - i).toString())
+
 export default function ReportsPage() {
+  const [year, setYear] = useState(currentYear.toString())
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [overview, setOverview] = useState<ReportOverview | null>(null)
+  const [yearlyData, setYearlyData] = useState<any[]>([])
+  const [loadingYearly, setLoadingYearly] = useState(false)
+
+  useEffect(() => {
+    async function load() {
+      try {
+        setLoading(true)
+        setError(null)
+        
+        // Always load full-year overview (no quarter filter)
+        const overviewData = await ApiService.getReportOverview(Number(year), 'all')
+        setOverview(overviewData)
+
+        setLoadingYearly(true)
+        const yearlyData = await ApiService.getYearlyReportSummary(Number(year))
+        setYearlyData(yearlyData)
+        setLoadingYearly(false)
+      } catch (err) {
+        console.error('Failed to load report overview:', err)
+        setError('Không thể tải số liệu báo cáo. Vui lòng kiểm tra lại kết nối.')
+      } finally {
+        setLoading(false)
+      }
+    }
+    load()
+  }, [year])
+
+  const periodLabel = `Năm ${year}`
+  const periodDescription = `Số liệu tổng hợp cả năm ${year}`
+
+  const formatPercent = (value: number | null) => {
+    if (value == null || !Number.isFinite(value)) return 'Không có kỳ so sánh'
+    const sign = value >= 0 ? '+' : ''
+    return `${sign}${value.toFixed(0)}% so với kỳ trước`
+  }
+
+  const formatCompactVnd = (value: number | null) => {
+    if (value == null || !Number.isFinite(value)) return 'Chưa có dữ liệu'
+    if (Math.abs(value) >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)} tỷ`
+    if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)} triệu`
+    return `${Math.round(value).toLocaleString('vi-VN')} đ`
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -47,26 +110,14 @@ export default function ReportsPage() {
           <p className="text-muted-foreground">Xem và xuất các báo cáo thống kê</p>
         </div>
         <div className="flex gap-2">
-          <Select defaultValue="2025">
+          <Select value={year} onValueChange={setYear}>
             <SelectTrigger className="w-32">
               <SelectValue placeholder="Năm" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="2025">2025</SelectItem>
-              <SelectItem value="2024">2024</SelectItem>
-              <SelectItem value="2023">2023</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select defaultValue="q1">
-            <SelectTrigger className="w-32">
-              <SelectValue placeholder="Quý" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="q1">Quý 1</SelectItem>
-              <SelectItem value="q2">Quý 2</SelectItem>
-              <SelectItem value="q3">Quý 3</SelectItem>
-              <SelectItem value="q4">Quý 4</SelectItem>
-              <SelectItem value="all">Cả năm</SelectItem>
+              {availableYears.map((y) => (
+                <SelectItem key={y} value={y}>{y}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -90,8 +141,10 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="flex-1">
-                  Xem báo cáo
+                <Button variant="outline" size="sm" className="flex-1" asChild>
+                  <Link href={report.id === 'inventory' ? '/inventory' : `/reports/detail?tab=${report.id}&year=${year}`}>
+                    Xem chi tiết
+                  </Link>
                 </Button>
                 <Button variant="outline" size="sm">
                   <FileDown className="h-4 w-4" />
@@ -104,32 +157,116 @@ export default function ReportsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Tổng quan Quý 1/2025</CardTitle>
-          <CardDescription>Số liệu tổng hợp quý 1 năm 2025</CardDescription>
+          <CardTitle>Tổng quan {periodLabel}</CardTitle>
+          <CardDescription>{periodDescription}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-6 md:grid-cols-4">
+          {error && (
+            <p className="mb-4 text-sm text-destructive">{error}</p>
+          )}
+          <div className="grid gap-6 md:grid-cols-5">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Tổng sản lượng</p>
-              <p className="text-2xl font-bold">28,500 kg</p>
-              <p className="text-xs text-success">+15% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : `${(overview?.productionKg ?? 0).toLocaleString('vi-VN')} kg`}
+              </p>
+              <p className="text-xs text-success">
+                {loading ? 'Đang tải...' : formatPercent(overview?.productionChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Doanh thu</p>
-              <p className="text-2xl font-bold">2.85 tỷ</p>
-              <p className="text-xs text-success">+12% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.revenueVnd ?? null)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : formatPercent(overview?.revenueChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Chi phí</p>
-              <p className="text-2xl font-bold">1.52 tỷ</p>
-              <p className="text-xs text-destructive">+8% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.costVnd ?? 0)}
+              </p>
+              <p className="text-xs text-destructive">
+                {loading ? 'Đang tải...' : formatPercent(overview?.costChangePct ?? null)}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Lợi nhuận</p>
-              <p className="text-2xl font-bold">1.33 tỷ</p>
-              <p className="text-xs text-success">+18% so với Q4/2024</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : formatCompactVnd(overview?.profitVnd ?? null)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : formatPercent(overview?.profitChangePct ?? null)}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Tồn kho</p>
+              <p className="text-2xl font-bold">
+                {loading ? '...' : `${overview?.inventoryStatus?.lowStockItems ?? 0} mục sắp hết`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {loading ? 'Đang tải...' : `Tổng số ${overview?.inventoryStatus?.totalItems ?? 0} mặt hàng`}
+              </p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Chi tiết dữ liệu các Quý năm {year}</CardTitle>
+          <CardDescription>Bảng thống kê Sản lượng, Chi phí, Doanh thu và Lợi nhuận (chỉ tính các ao đã thu hoạch)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loadingYearly ? (
+            <p className="text-sm text-muted-foreground">Đang tải dữ liệu...</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quý</TableHead>
+                  <TableHead className="text-right">Sản lượng (kg)</TableHead>
+                  <TableHead className="text-right">Doanh thu</TableHead>
+                  <TableHead className="text-right">Chi phí</TableHead>
+                  <TableHead className="text-right">Lợi nhuận</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {yearlyData.map((row) => (
+                  <TableRow key={row.quarter}>
+                    <TableCell className="font-medium">
+                      {row.quarter.toUpperCase().replace('Q', 'Quý ')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {row.productionKg.toLocaleString('vi-VN')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatCompactVnd(row.revenueVnd)}
+                    </TableCell>
+                    <TableCell className="text-right text-destructive">
+                      {formatCompactVnd(row.costVnd)}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-bold ${
+                        row.profitVnd >= 0 ? 'text-success' : 'text-destructive'
+                      }`}
+                    >
+                      {formatCompactVnd(row.profitVnd)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {yearlyData.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center">
+                      Chưa có dữ liệu cho năm này
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

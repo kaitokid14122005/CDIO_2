@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, Waves, Calendar, Fish, Ruler } from 'lucide-react'
+import { ArrowLeft, Waves, Calendar, Fish, Ruler, Loader2, Edit2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +18,12 @@ import {
 import { WaterParamsChart } from '@/components/ponds/water-params-chart'
 import { ApiService } from '@/services/api'
 import type { Pond, WaterParameter, FeedingLog, PondStatus } from '@/models/types'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 const statusConfig: Record<
   PondStatus,
@@ -37,6 +43,21 @@ export default function PondDetailPage() {
   const [pond, setPond] = useState<Pond | null>(null)
   const [waterParams, setWaterParams] = useState<WaterParameter[]>([])
   const [feedingLogs, setFeedingLogs] = useState<FeedingLog[]>([])
+  const [updatingStatus, setUpdatingStatus] = useState(false)
+
+  const handleUpdateStatus = async (newStatus: PondStatus) => {
+    if (!pond || newStatus === pond.status) return
+    setUpdatingStatus(true)
+    try {
+      await ApiService.updatePondStatus(pond.id, newStatus)
+      setPond({ ...pond, status: newStatus })
+    } catch (error) {
+      console.error('Failed to update status:', error)
+      alert('Không thể cập nhật trạng thái')
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -44,8 +65,8 @@ export default function PondDetailPage() {
         const pondId = params.id as string
         const [pondData, waterData, feedingData] = await Promise.all([
           ApiService.getPondById(pondId),
-          ApiService.getWaterParameters(pondId, 7),
-          ApiService.getFeedingLogs(pondId, 7),
+          ApiService.getWaterParameters(pondId, 1000),
+          ApiService.getFeedingLogs(pondId, 1000),
         ])
 
         if (pondData) {
@@ -112,18 +133,37 @@ export default function PondDetailPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{pond.name}</h1>
-            <Badge
-              variant={status.variant}
-              className={
-                pond.status === 'warning'
-                  ? 'bg-warning text-warning-foreground'
-                  : pond.status === 'active'
-                    ? 'bg-success text-success-foreground'
-                    : ''
-              }
-            >
-              {status.label}
-            </Badge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-7 px-1 hover:bg-transparent" disabled={updatingStatus}>
+                  <Badge
+                    variant={status.variant}
+                    className={
+                      pond.status === 'warning'
+                        ? 'bg-warning text-warning-foreground cursor-pointer'
+                        : pond.status === 'active'
+                          ? 'bg-success text-success-foreground cursor-pointer'
+                          : 'cursor-pointer'
+                    }
+                  >
+                    {updatingStatus && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                    {status.label}
+                    <Edit2 className="ml-1 h-3 w-3 opacity-50" />
+                  </Badge>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {Object.entries(statusConfig).map(([key, config]) => (
+                  <DropdownMenuItem 
+                    key={key} 
+                    onClick={() => handleUpdateStatus(key as PondStatus)}
+                    disabled={pond.status === key}
+                  >
+                    {config.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <p className="text-muted-foreground">Mã ao: {pond.code}</p>
         </div>
@@ -173,12 +213,15 @@ export default function PondDetailPage() {
                 </p>
               </div>
             </div>
-            {pond.daysInCulture && (
-              <div className="rounded-lg bg-primary/5 p-4 text-center">
+            {pond.stockingDate && (
+              <div className="rounded-lg bg-primary/5 p-4 text-center space-y-1">
                 <p className="text-3xl font-bold text-primary">
-                  {pond.daysInCulture}
+                  {pond.daysInCulture ?? '—'}
                 </p>
-                <p className="text-sm text-muted-foreground">Ngày nuôi</p>
+                <p className="text-sm text-muted-foreground">Số ngày nuôi (từ ngày thả)</p>
+                <p className="text-xs text-muted-foreground">
+                  Bắt đầu nuôi cùng ngày thả giống: {formatDate(pond.stockingDate)}
+                </p>
               </div>
             )}
           </CardContent>

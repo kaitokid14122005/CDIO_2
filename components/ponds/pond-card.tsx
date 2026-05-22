@@ -59,9 +59,9 @@ export function PondCard({ pond }: PondCardProps) {
               <span className="font-medium">{formatDate(pond.stockingDate)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Ngày nuôi:</span>
+              <span className="text-muted-foreground">Số ngày nuôi:</span>
               <span className="font-medium">
-                {pond.daysInCulture ? `${pond.daysInCulture} ngày` : '-'}
+                {pond.daysInCulture != null ? `${pond.daysInCulture} ngày` : '-'}
               </span>
             </div>
             <div className="flex justify-between">

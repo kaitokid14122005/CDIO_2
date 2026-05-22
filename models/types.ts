@@ -39,9 +39,21 @@ export interface Pond {
   status: PondStatus
   area: number // m²
   stockingDate?: Date
+  cultureStartDate?: Date
   stockingQuantity?: number
   daysInCulture?: number
   createdAt: Date
+  // Custom IoT alert thresholds (overrides species defaults when set)
+  phMin?: number
+  phMax?: number
+  doMin?: number
+  doMax?: number
+  tempMin?: number
+  tempMax?: number
+  salinityMin?: number
+  salinityMax?: number
+  /** Mã thiết bị gửi trong JSON ingest (deviceId); khớp thì ingest + cảnh báo gắn đúng ao */
+  iotDeviceId?: string | null
 }
 
 // Water Parameters
@@ -114,6 +126,7 @@ export interface Batch {
   customerName: string
   deliveryDate: Date
   qrCode: string
+  unitPrice?: number
   createdAt: Date
 }
 
@@ -144,6 +157,7 @@ export interface Medicine {
   type: 'antibiotic' | 'vitamin' | 'probiotic' | 'chemical' | 'other'
   usage?: string
   withdrawalPeriod?: number // days
+  price?: number
   createdAt: Date
 }
 
@@ -151,6 +165,7 @@ export interface Medicine {
 export interface KPISummary {
   totalActivePonds: number
   monthlyProduction: number
+  productionChangePct?: number
   warningPonds: number
   untracedBatches: number
 }
@@ -204,3 +219,17 @@ export interface Alert {
   severity: 'warning' | 'error'
   createdAt: Date
 }
+
+// Inventory Transaction
+export interface InventoryTransaction {
+  id: string
+  itemType: 'feed' | 'medicine'
+  itemId: string
+  transactionType: 'in' | 'out'
+  quantity: number
+  unitPrice?: number
+  notes?: string
+  transactionDate: Date
+  createdAt: Date
+}
+

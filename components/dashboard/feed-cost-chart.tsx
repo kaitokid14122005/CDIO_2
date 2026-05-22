@@ -17,11 +17,16 @@ interface FeedCostChartProps {
 }
 
 export function FeedCostChart({ data }: FeedCostChartProps) {
+  const now = new Date()
+  const endLabel = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`
+  const startDate = new Date(now.getFullYear(), now.getMonth() - 5, 1)
+  const startLabel = `Tháng ${startDate.getMonth() + 1}/${startDate.getFullYear()}`
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Chi phí thức ăn</CardTitle>
-        <CardDescription>Thống kê chi phí thức ăn theo tháng (VND)</CardDescription>
+        <CardDescription>Từ {startLabel} đến {endLabel} — thống kê chi phí thức ăn (VND)</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">

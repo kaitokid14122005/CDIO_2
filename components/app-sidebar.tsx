@@ -55,6 +55,11 @@ const menuItems = [
   {
     title: 'Thu hoạch',
     url: '/harvest',
+    icon: Fish,
+  },
+  {
+    title: 'Kho vật tư',
+    url: '/inventory',
     icon: Package,
   },
   {

@@ -13,7 +13,7 @@ function formatValue(value: number | undefined, suffix: string) {
 }
 
 export default function IotDashboardPage() {
-  const { loading, error, readings, stats, refresh, refreshing, lastUpdatedAt } =
+  const { loading, error, readings, latestByPond, stats, refresh, refreshing, lastUpdatedAt } =
     useIotDashboard()
 
   return (
@@ -74,7 +74,7 @@ export default function IotDashboardPage() {
         <CardHeader>
           <CardTitle>Dữ liệu gần nhất</CardTitle>
           <CardDescription>
-            {stats.points} bản ghi, {stats.warnings} bản ghi cảnh báo.
+            {stats.points} bản ghi, {stats.ponds} ao, {stats.warnings} bản ghi cảnh báo.
             {lastUpdatedAt && (
               <span className="ml-2">
                 Cập nhật lúc {lastUpdatedAt.toLocaleTimeString('vi-VN')}
@@ -92,26 +92,30 @@ export default function IotDashboardPage() {
           )}
           {!loading &&
             !error &&
-            readings.slice(0, 20).map((item) => (
+            latestByPond.length > 0 && (
+            <div className="max-h-[min(70vh,520px)] space-y-3 overflow-y-auto pr-1">
+            {latestByPond.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                 <div className="min-w-[140px] text-xs text-muted-foreground">
-                  {new Date(item.measured_at).toLocaleString('vi-VN')}
+                  {item.measured_at ? new Date(item.measured_at).toLocaleString('vi-VN') : 'Chưa có dữ liệu'}
                 </div>
                 <span className="text-sm font-medium">
                   {formatPondLabel({ pond: item.pond, pondId: item.pond_id })}
                 </span>
-                <span className="text-sm">pH {item.ph.toFixed(2)}</span>
-                <span className="text-sm">DO {item.dissolved_oxygen.toFixed(2)} mg/L</span>
-                <span className="text-sm">T {item.temperature.toFixed(2)}°C</span>
-                <span className="text-sm">Mặn {item.salinity.toFixed(2)} ppt</span>
+                <span className="text-sm">pH {Number.isNaN(item.ph) ? '-' : item.ph.toFixed(2)}</span>
+                <span className="text-sm">DO {Number.isNaN(item.dissolved_oxygen) ? '-' : item.dissolved_oxygen.toFixed(2)} mg/L</span>
+                <span className="text-sm">T {Number.isNaN(item.temperature) ? '-' : item.temperature.toFixed(2)}°C</span>
+                <span className="text-sm">Mặn {Number.isNaN(item.salinity) ? '-' : item.salinity.toFixed(2)} ppt</span>
                 <Badge
                   variant={item.quality_flag === 'good' ? 'secondary' : 'destructive'}
                   className="ml-auto"
                 >
-                  {item.quality_flag === 'good' ? 'Tốt' : item.quality_flag === 'suspect' ? 'Cảnh báo' : 'Lỗi'}
+                  {item.measured_at === '' ? 'Chưa có' : item.quality_flag === 'good' ? 'Tốt' : item.quality_flag === 'suspect' ? 'Cảnh báo' : 'Lỗi'}
                 </Badge>
               </div>
             ))}
+            </div>
+            )}
         </CardContent>
       </Card>
     </div>

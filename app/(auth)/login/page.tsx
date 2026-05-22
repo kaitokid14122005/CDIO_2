@@ -41,6 +41,7 @@ export default function LoginPage() {
     e.preventDefault()
     try {
       setLoading(true)
+
       let result
       if (authMethod === 'email') {
         result = await AuthService.signInWithEmail(email, password)
@@ -49,7 +50,41 @@ export default function LoginPage() {
         result = await AuthService.signInWithPhone(phone, password)
       }
 
-      if (result.error) throw result.error
+      if (result.error) {
+        // Tự động đăng ký nếu là tài khoản demo dùng lần đầu
+        const isDemoEmail = authMethod === 'email' && email === 'admin@aquatrace.com' && password === 'admin123'
+        const isDemoPhone = authMethod === 'phone' && phone === '0123456789' && password === 'admin123'
+
+        if (isDemoEmail || isDemoPhone) {
+          try {
+            let signUpResult
+            if (isDemoEmail) {
+              signUpResult = await AuthService.signUpWithEmail(email, password, 'Admin Demo')
+            } else {
+              signUpResult = await AuthService.signUpWithPhone(phone, password, 'Demo Phone')
+            }
+
+            if (!signUpResult.error) {
+              if (authMethod === 'email') {
+                result = await AuthService.signInWithEmail(email, password)
+              } else {
+                result = await AuthService.signInWithPhone(phone, password)
+              }
+            }
+          } catch (signUpErr) {
+            console.error('Auto signup demo failed:', signUpErr)
+          }
+
+          // Fallback nếu không có kết nối DB hoặc không tạo được session thực
+          if (result.error) {
+            toast.warning('Đăng nhập chế độ Demo (Ngoại tuyến). Không thể ghi/sửa dữ liệu CSDL.')
+            router.replace('/dashboard')
+            return
+          }
+        } else {
+          throw result.error
+        }
+      }
 
       toast.success('Đăng nhập thành công!')
       router.replace('/dashboard')

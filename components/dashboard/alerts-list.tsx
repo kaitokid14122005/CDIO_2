@@ -52,11 +52,10 @@ export function AlertsList({ alerts }: AlertsListProps) {
                   className="flex items-start gap-3 rounded-lg border p-3"
                 >
                   <Icon
-                    className={`h-5 w-5 mt-0.5 ${
-                      alert.severity === 'error'
+                    className={`h-5 w-5 mt-0.5 ${alert.severity === 'error'
                         ? 'text-destructive'
                         : 'text-warning'
-                    }`}
+                      }`}
                   />
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
