@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { ApiService } from '@/services/api'
 import { exportToExcel } from '@/services/export'
-import type { Species, FeedType, Medicine, Supplier } from '@/models/types'
+import type { Farm, Species, FeedType, Medicine, Supplier } from '@/models/types'
 
 export function useSettings() {
   const [loading, setLoading] = useState(true)

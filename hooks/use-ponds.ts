@@ -42,6 +42,7 @@ export function usePonds() {
   const [draftStockingQty, setDraftStockingQty] = useState('')
   const [draftIotDeviceId, setDraftIotDeviceId] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deletingPondId, setDeletingPondId] = useState<string | null>(null)
 
   // IoT Threshold Config state
   const [configDialogOpen, setConfigDialogOpen] = useState(false)
@@ -182,6 +183,25 @@ export function usePonds() {
     }
   }
 
+  const handleDeletePond = async (pond: Pond) => {
+    try {
+      setDeletingPondId(pond.id)
+      setError(null)
+      await ApiService.deletePond(pond.id)
+      setPonds((current) => current.filter((item) => item.id !== pond.id))
+      toast.success(`Đã xóa ${pond.name}`)
+      return true
+    } catch (err: any) {
+      console.error('Failed to delete pond:', err)
+      setError(err?.code === '23503'
+        ? 'Không thể xóa ao vì đang có dữ liệu liên quan như nhật ký, thu hoạch hoặc chỉ số IoT.'
+        : 'Không thể xóa ao. Vui lòng thử lại sau.')
+      return false
+    } finally {
+      setDeletingPondId(null)
+    }
+  }
+
   const handleOpenConfig = (pond: Pond) => {
     setConfigPond(pond)
     setCfgPhMin(pond.phMin != null ? String(pond.phMin) : '')
@@ -246,6 +266,8 @@ export function usePonds() {
     draftIotDeviceId, setDraftIotDeviceId,
     saving,
     handleCreatePond,
+    deletingPondId,
+    handleDeletePond,
     // IoT Config
     configDialogOpen, setConfigDialogOpen,
     configPond,

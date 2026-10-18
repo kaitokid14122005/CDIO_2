@@ -340,6 +340,9 @@ export const ApiService = {
   getPonds: PondRepository.findAll.bind(PondRepository),
   getPondById: PondRepository.findById.bind(PondRepository),
   createPond: PondRepository.create.bind(PondRepository),
+  deletePond: PondRepository.delete.bind(PondRepository),
+  restorePond: PondRepository.restore.bind(PondRepository),
+  getDeletedPondHistory: PondRepository.findDeletedHistory.bind(PondRepository),
   updatePondThresholds: PondRepository.updateThresholds.bind(PondRepository),
   updatePondStatus: PondRepository.updateStatus.bind(PondRepository),
 

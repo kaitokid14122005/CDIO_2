@@ -28,6 +28,22 @@ export interface Farm {
   createdAt: Date
 }
 
+export interface DeletedPondHistory {
+  id: string
+  originalPondId: string
+  code: string
+  name: string
+  speciesName?: string | null
+  status?: string | null
+  area?: number | null
+  stockingDate?: Date | null
+  cultureStartDate?: Date | null
+  stockingQuantity?: number | null
+  iotDeviceId?: string | null
+  deletedAt: Date
+  isRestored: boolean
+}
+
 // Pond
 export interface Pond {
   id: string

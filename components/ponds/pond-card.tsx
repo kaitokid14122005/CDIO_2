@@ -21,7 +21,10 @@ const statusConfig: Record<
 }
 
 export function PondCard({ pond }: PondCardProps) {
-  const status = statusConfig[pond.status]
+  const status = statusConfig[pond.status] ?? {
+    label: 'Không xác định',
+    variant: 'outline' as const,
+  }
 
   const formatDate = (date?: Date) => {
     if (!date) return '-'

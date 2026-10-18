@@ -53,6 +53,7 @@ async function resolvePondId(rawPondId: string | undefined, deviceId: string): P
       .from('ponds')
       .select('id')
       .eq('id', candidate)
+      .is('deleted_at', null)
       .maybeSingle()
     if (pondById?.id) return pondById.id
   }
@@ -67,6 +68,7 @@ async function resolvePondId(rawPondId: string | undefined, deviceId: string): P
       .from('ponds')
       .select('id')
       .eq('code', normalizedCode)
+      .is('deleted_at', null)
       .maybeSingle()
 
     if (pondByCode?.id) return pondByCode.id
@@ -79,6 +81,7 @@ async function resolvePondId(rawPondId: string | undefined, deviceId: string): P
       .from('ponds')
       .select('id')
       .eq('iot_device_id', devTrim)
+      .is('deleted_at', null)
       .maybeSingle()
 
     if (pondByBoundDevice?.id) return pondByBoundDevice.id
@@ -97,6 +100,7 @@ async function resolvePondId(rawPondId: string | undefined, deviceId: string): P
     .from('ponds')
     .select('id')
     .eq('code', fallbackCode)
+    .is('deleted_at', null)
     .maybeSingle()
 
   return pondByDeviceCode?.id ?? null
@@ -214,6 +218,7 @@ async function processAlerts(
     .from('ponds')
     .select('id, name, code, user_id, ph_min, ph_max, do_min, do_max, temp_min, temp_max, salinity_min, salinity_max, species(ph_min, ph_max, do_min, temp_min, temp_max)')
     .eq('id', pondId)
+    .is('deleted_at', null)
     .single()
 
   if (!pondData) {

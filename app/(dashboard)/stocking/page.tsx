@@ -95,6 +95,7 @@ export default function StockingPage() {
           status: 'active',
         })
         .eq('id', draftPondId)
+        .is('deleted_at', null)
 
       if (updateError) throw updateError
 

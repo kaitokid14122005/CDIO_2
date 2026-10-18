@@ -3,7 +3,7 @@
 // ============================================
 
 import { supabase, getCurrentUser } from '@/lib/supabase'
-import type { Pond } from '@/models/types'
+import type { DeletedPondHistory, Pond, PondStatus } from '@/models/types'
 import { computeDaysInCulture } from '@/utils/culture-days'
 
 export const PondRepository = {
@@ -15,6 +15,7 @@ export const PondRepository = {
       .from('ponds')
       .select('*, species(*)')
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
 
     if (status && status !== 'all') {
@@ -36,6 +37,7 @@ export const PondRepository = {
       .select('*, species(*)')
       .eq('id', id)
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .single()
 
     if (error) {
@@ -54,6 +56,7 @@ export const PondRepository = {
       .from('ponds')
       .select('*, species(*)')
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .in('status', ['active', 'warning'])
       .order('created_at', { ascending: false })
 
@@ -92,6 +95,57 @@ export const PondRepository = {
       throw error
     }
     return this.mapToModel(data)
+  },
+
+  async delete(pondId: string): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase.rpc('delete_pond_with_history', {
+      p_pond_id: pondId,
+    })
+
+    if (error) throw error
+  },
+
+  async restore(pondId: string): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase.rpc('restore_pond_from_history', {
+      p_pond_id: pondId,
+    })
+
+    if (error) throw error
+  },
+
+  async findDeletedHistory(): Promise<DeletedPondHistory[]> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) return []
+
+    const { data, error } = await supabase
+      .from('pond_deletion_history')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('deleted_at', { ascending: false })
+
+    if (error) throw error
+
+    return (data || []).map((item: any) => ({
+      id: item.id,
+      originalPondId: item.original_pond_id,
+      code: item.code,
+      name: item.name,
+      speciesName: item.species_name,
+      status: item.status,
+      area: item.area != null ? Number(item.area) : null,
+      stockingDate: item.stocking_date ? new Date(item.stocking_date) : null,
+      cultureStartDate: item.culture_start_date ? new Date(item.culture_start_date) : null,
+      stockingQuantity: item.stocking_quantity != null ? Number(item.stocking_quantity) : null,
+      iotDeviceId: item.iot_device_id,
+      deletedAt: new Date(item.deleted_at),
+      isRestored: Boolean(item.restored_at),
+    }))
   },
 
   // Helper to map DB snake_case to Model camelCase

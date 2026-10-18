@@ -16,6 +16,7 @@ import {
   Settings,
   Fish,
   LogOut,
+  History,
 } from 'lucide-react'
 
 import {
@@ -41,6 +42,11 @@ const menuItems = [
     title: 'Trại & Ao',
     url: '/ponds',
     icon: Waves,
+  },
+  {
+    title: 'Lịch sử ao đã xóa',
+    url: '/pond-history',
+    icon: History,
   },
   {
     title: 'Lô giống',

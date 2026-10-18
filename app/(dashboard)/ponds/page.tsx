@@ -4,7 +4,7 @@
 // VIEW: Ponds Page with Create Dialog
 // ============================================
 
-import { Search, FileDown, Plus, Loader2, SlidersHorizontal } from 'lucide-react'
+import { Search, FileDown, Plus, Loader2, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -17,10 +17,16 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DatePicker } from '@/components/ui/date-picker'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { PondCard } from '@/components/ponds/pond-card'
 import { usePonds, STATUS_OPTIONS } from '@/hooks/use-ponds'
+import type { Pond } from '@/models/types'
 
 export default function PondsPage() {
+  const [pondToDelete, setPondToDelete] = useLocalState<Pond | null>(null)
   const {
     loading, filteredPonds, species,
     statusFilter, setStatusFilter,
@@ -39,6 +45,8 @@ export default function PondsPage() {
     draftIotDeviceId, setDraftIotDeviceId,
     saving, error,
     handleCreatePond,
+    deletingPondId,
+    handleDeletePond,
     configDialogOpen, setConfigDialogOpen,
     configPond,
     cfgPhMin, setCfgPhMin,
@@ -275,6 +283,17 @@ export default function PondsPage() {
               >
                 <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
               </button>
+              <button
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setPondToDelete(pond)
+                }}
+                title="Xóa ao"
+                className="absolute top-3 right-12 z-10 p-1.5 rounded-full bg-background/80 border border-border opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-destructive" />
+              </button>
             </div>
           ))}
         </div>
@@ -343,6 +362,33 @@ export default function PondsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={pondToDelete !== null} onOpenChange={(open) => !open && setPondToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa ao nuôi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ao <span className="font-semibold text-foreground">{pondToDelete?.name}</span> sẽ bị xóa khỏi hệ thống. Hành động này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingPondId !== null}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletingPondId !== null}
+              onClick={async (event) => {
+                event.preventDefault()
+                if (!pondToDelete) return
+                const deleted = await handleDeletePond(pondToDelete)
+                if (deleted) setPondToDelete(null)
+              }}
+            >
+              {deletingPondId !== null && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Xóa ao
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

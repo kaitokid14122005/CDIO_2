@@ -35,6 +35,7 @@ export async function GET(request: Request) {
     .from('ponds')
     .select('id, code, name, status, species(ph_min, ph_max, do_min, temp_min, temp_max)')
     .eq('user_id', user.id)
+    .is('deleted_at', null)
 
   if (!userPonds || userPonds.length === 0) {
     return NextResponse.json({

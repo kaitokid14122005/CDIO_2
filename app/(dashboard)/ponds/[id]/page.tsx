@@ -122,7 +122,10 @@ export default function PondDetailPage() {
     )
   }
 
-  const status = statusConfig[pond.status]
+  const status = statusConfig[pond.status] ?? {
+    label: 'Không xác định',
+    variant: 'outline' as const,
+  }
 
   return (
     <div className="space-y-6">
