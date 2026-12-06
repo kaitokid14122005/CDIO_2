@@ -1,6 +1,7 @@
 'use client'
 
-import { Activity, Droplets, RefreshCcw, ThermometerSun, Waves } from 'lucide-react'
+import Link from 'next/link'
+import { Activity, BatteryCharging, Droplets, RefreshCcw, ShieldCheck, ThermometerSun, Waves, Wifi } from 'lucide-react'
 import { useIotDashboard } from '@/hooks/use-iot-dashboard'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,10 +26,18 @@ export default function IotDashboardPage() {
             Theo dõi pH, oxy hòa tan, nhiệt độ và độ mặn theo thời gian thực.
           </p>
         </div>
-        <Button variant="outline" onClick={refresh} className="gap-2" disabled={refreshing}>
-          <RefreshCcw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Đang làm mới...' : 'Làm mới'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="default" asChild className="gap-2">
+            <Link href="/iot-maintenance">
+              <ShieldCheck className="h-4 w-4" />
+              Bảo trì, Kiểm tra Rò điện & Tính m²/Thiết bị
+            </Link>
+          </Button>
+          <Button variant="outline" onClick={refresh} className="gap-2" disabled={refreshing}>
+            <RefreshCcw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Đang làm mới...' : 'Làm mới'}
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -102,10 +111,27 @@ export default function IotDashboardPage() {
                 <span className="text-sm font-medium">
                   {formatPondLabel({ pond: item.pond, pondId: item.pond_id })}
                 </span>
+                {item.device_id && (
+                  <Badge variant="outline" className="text-xs font-mono">
+                    {item.device_id}
+                  </Badge>
+                )}
                 <span className="text-sm">pH {Number.isNaN(item.ph) ? '-' : item.ph.toFixed(2)}</span>
                 <span className="text-sm">DO {Number.isNaN(item.dissolved_oxygen) ? '-' : item.dissolved_oxygen.toFixed(2)} mg/L</span>
                 <span className="text-sm">T {Number.isNaN(item.temperature) ? '-' : item.temperature.toFixed(2)}°C</span>
                 <span className="text-sm">Mặn {Number.isNaN(item.salinity) ? '-' : item.salinity.toFixed(2)} ppt</span>
+                {item.battery != null && (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <BatteryCharging className="h-3.5 w-3.5" />
+                    {Number(item.battery).toFixed(0)}%
+                  </span>
+                )}
+                {item.signal_rssi != null && (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Wifi className="h-3.5 w-3.5" />
+                    {item.signal_rssi} dBm
+                  </span>
+                )}
                 <Badge
                   variant={item.quality_flag === 'good' ? 'secondary' : 'destructive'}
                   className="ml-auto"

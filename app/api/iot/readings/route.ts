@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   // 2. Fetch ALL ponds belonging to the current user
   const { data: userPonds } = await supabase
     .from('ponds')
-    .select('id, code, name, status, species(ph_min, ph_max, do_min, temp_min, temp_max)')
+    .select('id, code, name, status, area, iot_device_id, species(ph_min, ph_max, do_min, temp_min, temp_max)')
     .eq('user_id', user.id)
     .is('deleted_at', null)
 
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   let query = supabase
     .from('sensor_readings')
     .select(
-      'id, pond_id, device_id, measured_at, ph, dissolved_oxygen, temperature, salinity, quality_flag'
+      'id, pond_id, device_id, measured_at, ph, dissolved_oxygen, temperature, salinity, battery, signal_rssi, quality_flag'
     )
     .in('pond_id', pondIds)
     .order('measured_at', { ascending: false })
@@ -147,6 +147,7 @@ export async function GET(request: Request) {
       !inRange(item.temperature, limits.temperature.min, limits.temperature.max) ||
       !inRange(item.salinity, limits.salinity.min, limits.salinity.max)
 
+    if (item.quality_flag === 'error') return 'error'
     if (hasWarning) return 'suspect'
     return item.quality_flag
   }

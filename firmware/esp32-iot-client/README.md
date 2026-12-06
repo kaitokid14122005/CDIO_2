@@ -64,13 +64,11 @@ Firmware tu tao payload theo format:
    - Kiem tra `x-api-key` trong `config.h`
    - Kiem tra `.env.local` co `IOT_INGEST_API_KEY`
 
-## 6) Chuyen sang cam bien that
+## 6) Che do cam bien that & An toan dien duoi nuoc
 
-Trong `src/main.cpp`, thay cac ham:
+Trong `include/config.h` va `src/main.cpp`:
 
-- `mockPh()`
-- `mockDissolvedOxygen()`
-- `mockTemperature()`
-- `mockSalinity()`
-
-bang doc tu driver cam bien that (Atlas Scientific, Gravity, RS485 Modbus, ...).
+- Dat `USE_MOCK_SENSORS = false` khi da dau noi dau do that qua mach cach ly Galvanic.
+- Firmware dong/ngat nguon kich thich tuan tu (`PIN_PWR_PH`, `PIN_PWR_DO`, `PIN_PWR_EC`) trong `acquireSafeTelemetry()` de triet tieu dong ro DC giua cac dau do trong nuoc ao.
+- Do % pin 12V SELV that qua cau phan ap `PIN_ADC_BATTERY`, tu dong tinh `qualityFlag` (`good` / `suspect` / `error`).
+- Khi mat WiFi, du lieu duoc luu dem vao `LittleFS` (`/offline_queue.jsonl`) va tu dong gui bu FIFO khi co mang lai.

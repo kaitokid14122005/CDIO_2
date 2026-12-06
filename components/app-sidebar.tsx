@@ -12,6 +12,7 @@ import {
   Package,
   QrCode,
   Activity,
+  ShieldCheck,
   BarChart3,
   Settings,
   Fish,
@@ -79,6 +80,11 @@ const menuItems = [
     icon: Activity,
   },
   {
+    title: 'Bảo trì & An toàn IoT',
+    url: '/iot-maintenance',
+    icon: ShieldCheck,
+  },
+  {
     title: 'Báo cáo',
     url: '/reports',
     icon: BarChart3,
@@ -131,7 +137,7 @@ export function AppSidebar() {
                     asChild
                     isActive={
                       pathname === item.url ||
-                      (item.url !== '/dashboard' && pathname.startsWith(item.url))
+                      (item.url !== '/dashboard' && pathname.startsWith(`${item.url}/`))
                     }
                     tooltip={item.title}
                   >

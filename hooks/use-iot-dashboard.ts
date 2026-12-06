@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 export type SensorReading = {
   id: string
   pond_id: string
+  device_id?: string | null
   pond?: {
     id: string
     code: string | null
@@ -16,6 +17,8 @@ export type SensorReading = {
   dissolved_oxygen: number
   temperature: number
   salinity: number
+  battery?: number | null
+  signal_rssi?: number | null
   quality_flag: 'good' | 'suspect' | 'error'
 }
 
@@ -71,21 +74,26 @@ export function useIotDashboard() {
 
   const latest = readings[0] ?? null
   const latestByPond = useMemo(() => {
-    const seen = new Set<string>()
-    const perPond: SensorReading[] = []
+    const seenStation = new Set<string>()
+    const seenPond = new Set<string>()
+    const perStation: SensorReading[] = []
 
     for (const item of readings) {
       const pondKey =
         item.pond?.id?.trim() || item.pond?.code?.trim() || item.pond_id?.trim()
-      if (!pondKey || seen.has(pondKey)) continue
-      seen.add(pondKey)
-      perPond.push(item)
+      if (!pondKey) continue
+      const stationKey = `${pondKey}::${(item.device_id ?? 'default').trim()}`
+      if (seenStation.has(stationKey)) continue
+      seenStation.add(stationKey)
+      seenPond.add(pondKey)
+      if (item.pond?.code) seenPond.add(item.pond.code.trim())
+      perStation.push(item)
     }
 
     for (const p of activePonds) {
-      if (!seen.has(p.id) && !seen.has(p.code)) {
-        seen.add(p.id)
-        perPond.push({
+      if (!seenPond.has(p.id) && !seenPond.has(p.code)) {
+        seenPond.add(p.id)
+        perStation.push({
           id: `placeholder-${p.id}`,
           pond_id: p.id,
           pond: { id: p.id, code: p.code, name: p.name },
@@ -99,17 +107,26 @@ export function useIotDashboard() {
       }
     }
 
-    return perPond
+    return perStation
   }, [readings, activePonds])
+
+  const distinctPondCount = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of latestByPond) {
+      const k = item.pond?.id?.trim() || item.pond_id?.trim()
+      if (k) set.add(k)
+    }
+    return set.size
+  }, [latestByPond])
 
   const stats = useMemo(
     () => ({
       latest,
       points: latestByPond.length,
       warnings: latestByPond.filter((item) => item.quality_flag !== 'good').length,
-      ponds: latestByPond.length,
+      ponds: distinctPondCount,
     }),
-    [latest, latestByPond]
+    [latest, latestByPond, distinctPondCount]
   )
 
   return {

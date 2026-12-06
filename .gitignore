@@ -15,8 +15,10 @@ next.user-config.*
 node_modules
 .next/
 .DS_Store
-# Logs
+# Logs & build info
 ingest_debug.log
+*.tsbuildinfo
+.vscode/
 
 # Scratch
 scratch/

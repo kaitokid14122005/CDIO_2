@@ -249,3 +249,72 @@ export interface InventoryTransaction {
   createdAt: Date
 }
 
+// ============================================
+// IoT Devices, Electrical Safety & Maintenance
+// ============================================
+export type DeviceStatus = 'active' | 'maintenance' | 'offline' | 'retired'
+export type PowerSourceType = 'solar_12v' | 'battery_dc' | 'isolated_ac_dc'
+export type MaintenanceAction =
+  | 'safety_check'
+  | 'clean_biofouling'
+  | 'calibrate'
+  | 'replace_probe'
+  | 'battery_check'
+export type FishBehaviorStatus =
+  | 'normal'
+  | 'avoiding_probe'
+  | 'surface_gasping'
+  | 'erratic'
+export type SafetyVerdict = 'safe' | 'warning' | 'danger'
+
+export interface IotDevice {
+  id: string
+  pondId: string
+  pondName?: string
+  deviceCode: string
+  name: string
+  positionLabel: string
+  depthCm: number
+  powerSource: PowerSourceType
+  galvanicIsolation: boolean
+  deviceApiKey?: string | null
+  installedAt: Date
+  lastSeenAt?: Date | null
+  status: DeviceStatus
+  latestBattery?: number | null
+  latestRssi?: number | null
+  latestQualityFlag?: 'good' | 'suspect' | 'error'
+}
+
+export interface SensorCalibration {
+  id: string
+  deviceCode: string
+  pondId?: string | null
+  sensorType: 'ph' | 'do' | 'temperature' | 'salinity'
+  calibratedAt: Date
+  nextDueAt: Date
+  referenceValue: number
+  measuredValue: number
+  driftOffset: number
+  technician?: string
+  notes?: string
+}
+
+export interface DeviceMaintenanceLog {
+  id: string
+  deviceCode: string
+  pondId?: string | null
+  performedAt: Date
+  action: MaintenanceAction
+  strayVoltageAcMv?: number | null
+  strayVoltageDcMv?: number | null
+  insulationMohm?: number | null
+  rcd30maOk: boolean
+  crossProbeOk: boolean
+  fishBehavior: FishBehaviorStatus
+  safetyVerdict: SafetyVerdict
+  technician?: string
+  notes?: string
+}
+
+
