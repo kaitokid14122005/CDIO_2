@@ -20,5 +20,6 @@ ingest_debug.log
 *.tsbuildinfo
 .vscode/
 
-# Scratch
+# Scratch & local runtime store
 scratch/
+.data/

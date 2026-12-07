@@ -10,22 +10,21 @@ export function InventoryReportTab({ data }: { data: any }) {
   const { inventoryTransactions, feedTypes, medicines, feedingLogs, treatments } = data
 
   const tableData = useMemo(() => {
-    // 1. Calculate total IN from inventory_transactions
+    // 1. Calculate total IN and explicit OUT from inventory_transactions
     const stockIn = new Map<string, number>()
+    const stockOut = new Map<string, number>()
     inventoryTransactions.forEach((tx: any) => {
-      if (tx.transactionType === 'in' || tx.transaction_type === 'in') {
-        const key = `${tx.itemType || tx.item_type}_${tx.itemId || tx.item_id}`
-        const current = stockIn.get(key) || 0
-        stockIn.set(key, current + (tx.quantity || 0))
+      const txType = tx.transactionType || tx.transaction_type
+      const key = `${tx.itemType || tx.item_type}_${tx.itemId || tx.item_id}`
+      if (txType === 'in') {
+        stockIn.set(key, (stockIn.get(key) || 0) + Number(tx.quantity || 0))
+      } else if (txType === 'out') {
+        stockOut.set(key, (stockOut.get(key) || 0) + Number(tx.quantity || 0))
       }
     })
 
-    // 2. Calculate total OUT from feedingLogs and treatments
-    // We assume feedingLogs match feedTypes by name right now in this app, but if we had IDs it would be better.
-    // Let's match feedingLogs by name to feedTypes id
+    // 2. Add automatic feed consumption OUT from feedingLogs
     const feedTypeMap = new Map<string, any>(feedTypes.map((f: any) => [f.name.toLowerCase().trim(), f]))
-    
-    const stockOut = new Map<string, number>()
     
     feedingLogs.forEach((log: any) => {
       const feedName = (log.feedType || log.feed_type || '').toLowerCase().trim()

@@ -18,6 +18,7 @@ import {
   Fish,
   LogOut,
   History,
+  Store,
 } from 'lucide-react'
 
 import {
@@ -63,6 +64,11 @@ const menuItems = [
     title: 'Thu hoạch',
     url: '/harvest',
     icon: Fish,
+  },
+  {
+    title: 'Đơn Nhà hàng',
+    url: '/restaurant-orders',
+    icon: Store,
   },
   {
     title: 'Kho vật tư',

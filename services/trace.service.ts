@@ -1,23 +1,72 @@
-import { supabase } from '@/lib/supabase'
+export type TraceWaterQualitySummary = {
+  reading_count: number
+  source: 'iot' | 'manual' | 'combined' | 'none'
+  avg_ph: number | null
+  avg_do: number | null
+  avg_temperature: number | null
+  avg_salinity: number | null
+  thresholds: {
+    ph_min: number
+    ph_max: number
+    do_min: number
+    temp_min: number
+    temp_max: number
+  }
+  is_within_standard: boolean | null
+  last_measured_at: string | null
+}
+
+export type TraceBiosecuritySummary = {
+  antibiotic_free: boolean
+  treatment_count: number
+  withdrawal_compliant: boolean
+  days_since_last_treatment: number | null
+  required_withdrawal_days: number | null
+  summary: string
+}
+
+export type TraceRestaurantDeliveryInfo = {
+  order_code: string
+  restaurant_name: string
+  delivery_address: string
+  transport_mode: 'oxygen_tank' | 'ice_chilled'
+  order_status: string
+  vehicle_plate?: string | null
+  driver_name?: string | null
+  driver_phone?: string | null
+  delivered_at?: string | null
+  receiver_confirmed_by?: string | null
+  receiver_condition_note?: string | null
+}
 
 export type PublicBatchTrace = {
   id: string
   batch_code: string
   status: string
   species: string
+  scientific_name?: string | null
   weight_kg: number
+  average_size?: number | null // con/kg
+  avg_weight_gram?: number | null // g/con
+  quality_notes?: string | null
   harvest_date: string
-  customer_name?: string | null
-  delivery_date?: string | null
+  stocking_date?: string | null
+  culture_days?: number | null
+  feed_types?: string[]
   farms?: {
     name?: string | null
     address?: string | null
     phone?: string | null
+    manager?: string | null
   } | null
   ponds?: {
     code?: string | null
     name?: string | null
+    area_m2?: number | null
   } | null
+  water_quality?: TraceWaterQualitySummary | null
+  biosecurity?: TraceBiosecuritySummary | null
+  restaurant_delivery?: TraceRestaurantDeliveryInfo | null
   batch_timeline?: Array<{
     id: string
     stage: string
@@ -34,7 +83,7 @@ export type PublicBatchTrace = {
   }>
 }
 
-function extractBatchCode(input: string): string {
+export function extractBatchCode(input: string): string {
   const raw = input.trim()
   if (!raw) return ''
 
@@ -60,7 +109,7 @@ function extractBatchCode(input: string): string {
   return decodeURIComponent(normalized).split(/[?#]/)[0].trim()
 }
 
-function buildBatchCodeCandidates(input: string): string[] {
+export function buildBatchCodeCandidates(input: string): string[] {
   const code = extractBatchCode(input).toUpperCase()
   if (!code) return []
 
@@ -71,67 +120,22 @@ function buildBatchCodeCandidates(input: string): string[] {
 }
 
 export async function fetchPublicBatchTrace(batchCode: string): Promise<PublicBatchTrace | null> {
-  const candidates = buildBatchCodeCandidates(batchCode)
-  if (candidates.length === 0) return null
+  const normalizedCode = extractBatchCode(batchCode)
+  if (!normalizedCode) return null
 
-  const { data: batch, error } = await supabase
-    .from('batches')
-    .select(`
-      *,
-      batch_timeline(*),
-      batch_certificates(*)
-    `)
-    .in('batch_code', candidates)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  const response = await fetch(`/api/trace/${encodeURIComponent(normalizedCode)}`, {
+    method: 'GET',
+    cache: 'no-store',
+  })
 
-  if (error || !batch) return null
-
-  const harvestId = (batch as any).harvest_id as string | null | undefined
-  if (!harvestId) {
-    // Batch exists but is not linked to harvest data.
+  if (response.status === 404) {
     return null
   }
 
-  const { data: harvest, error: harvestError } = await supabase
-    .from('harvests')
-    .select('*, ponds(*, species(*))')
-    .eq('id', harvestId)
-    .maybeSingle()
-
-  if (harvestError || !harvest) return null
-
-  const pond = (harvest as any).ponds ?? null
-  const speciesName = pond?.species?.name ?? '-'
-  const farmId = pond?.farm_id as string | null | undefined
-  const userId = (batch as any).user_id
-  let farm: any = null
-  if (farmId) {
-    const farmRes = await supabase.from('farms').select('name, address, phone').eq('id', farmId).maybeSingle()
-    if (!farmRes.error && farmRes.data) farm = farmRes.data
-  }
-  
-  if (!farm && userId) {
-    const farmRes = await supabase.from('farms').select('name, address, phone').eq('user_id', userId).maybeSingle()
-    if (!farmRes.error && farmRes.data) farm = farmRes.data
-  }
-  
-  if (!farm) {
-    // Ultimate fallback for demo: just get the first farm available
-    const farmRes = await supabase.from('farms').select('name, address, phone').limit(1).maybeSingle()
-    if (!farmRes.error && farmRes.data) farm = farmRes.data
+  if (!response.ok) {
+    throw new Error(`Failed to fetch batch trace (${response.status})`)
   }
 
-  return {
-    ...(batch as any),
-    species: speciesName,
-    weight_kg: Number((harvest as any).total_weight ?? 0),
-    harvest_date: String((harvest as any).harvest_date ?? ''),
-    customer_name: (batch as any).customer_name ?? null,
-    delivery_date: (batch as any).delivery_date ?? null,
-    farms: farm,
-    ponds: pond ? { code: pond.code ?? null, name: pond.name ?? null } : null,
-  } as PublicBatchTrace
+  const payload = await response.json()
+  return (payload?.data as PublicBatchTrace) ?? null
 }
-

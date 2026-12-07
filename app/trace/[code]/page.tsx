@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   Camera,
@@ -13,6 +14,12 @@ import {
   Loader2,
   Sparkles,
   WifiOff,
+  Store,
+  Truck,
+  CheckCircle2,
+  Phone,
+  ArrowRight,
+  Snowflake,
 } from 'lucide-react'
 import { SearchInput } from '@/components/trace/search-input'
 import { BatchResult } from '@/components/trace/batch-result'
@@ -27,6 +34,12 @@ export default function PublicTracePage() {
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState(false)
   const [showScanner, setShowScanner] = useState(false)
+  const [receiverName, setReceiverName] = useState('')
+  const [conditionNote, setConditionNote] = useState(
+    'Cá/tôm tươi khỏe, đủ khối lượng & đạt chuẩn nhập bếp nhà hàng'
+  )
+  const [confirmingReceipt, setConfirmingReceipt] = useState(false)
+  const [receiptMsg, setReceiptMsg] = useState<string | null>(null)
 
   const search = useCallback(async (code: string) => {
     if (!code.trim()) return
@@ -64,6 +77,30 @@ export default function PublicTracePage() {
     const code = String(params.code || '')
     if (code) search(code)
   }, [params.code, search])
+
+  const handleConfirmRestaurantReceipt = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!batch || !receiverName.trim()) return
+    setConfirmingReceipt(true)
+    setReceiptMsg(null)
+    try {
+      const res = await fetch('/api/restaurants/confirm-receipt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batchCode: batch.batch_code,
+          receiverName: receiverName.trim(),
+          conditionNote: conditionNote.trim(),
+        }),
+      })
+      if (res.ok) {
+        setReceiptMsg('Đã ghi nhận nghiệm thu bàn giao lên trục hành trình lô hàng!')
+        await search(batch.batch_code)
+      }
+    } finally {
+      setConfirmingReceipt(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 pb-12">
@@ -203,8 +240,160 @@ export default function PublicTracePage() {
 
         {/* ── Result ── */}
         {batch && !loading && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Thẻ Vận chuyển & Nghiệm thu Nhà hàng (khi lô gắn với đơn Nhà hàng hoặc đang giao) */}
+            {(batch.restaurant_delivery || batch.status === 'shipped') && (
+              <div className="rounded-2xl border-2 border-teal-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+                      <Store className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-gray-900 text-sm">
+                        {batch.restaurant_delivery
+                          ? `Chuyến hàng giao trực tiếp: ${batch.restaurant_delivery.restaurant_name}`
+                          : 'Chuyến hàng đang vận chuyển bàn giao'}
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        {batch.restaurant_delivery
+                          ? `Mã đơn ${batch.restaurant_delivery.order_code} · ${batch.restaurant_delivery.delivery_address}`
+                          : 'Bếp trưởng / Người nhận có thể xác nhận nghiệm thu ngay khi xe tới'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {batch.restaurant_delivery ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-1 text-xs font-semibold text-cyan-800">
+                      {batch.restaurant_delivery.transport_mode === 'oxygen_tank' ? (
+                        <>
+                          <Waves className="h-3.5 w-3.5" />
+                          Xe sục Oxy sống
+                        </>
+                      ) : (
+                        <>
+                          <Snowflake className="h-3.5 w-3.5" />
+                          Ướp đá lạnh 0–4°C
+                        </>
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+
+                {batch.restaurant_delivery &&
+                (batch.restaurant_delivery.vehicle_plate ||
+                  batch.restaurant_delivery.driver_name) ? (
+                  <div className="rounded-xl bg-gray-50 border border-gray-100 px-3.5 py-2.5 text-xs text-gray-700 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5">
+                      <Truck className="h-4 w-4 text-teal-600" />
+                      {[
+                        batch.restaurant_delivery.vehicle_plate
+                          ? `Xe ${batch.restaurant_delivery.vehicle_plate}`
+                          : null,
+                        batch.restaurant_delivery.driver_name
+                          ? `Tài xế ${batch.restaurant_delivery.driver_name}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    {batch.restaurant_delivery.driver_phone ? (
+                      <a
+                        href={`tel:${batch.restaurant_delivery.driver_phone}`}
+                        className="inline-flex items-center gap-1 font-semibold text-teal-600 hover:underline"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        {batch.restaurant_delivery.driver_phone}
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {batch.status === 'delivered' ? (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-start gap-2.5 text-xs text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Đã nghiệm thu bàn giao tại Nhà hàng</p>
+                      {batch.restaurant_delivery?.receiver_confirmed_by ? (
+                        <p className="mt-0.5 text-emerald-700">
+                          Xác nhận bởi: {batch.restaurant_delivery.receiver_confirmed_by} —{' '}
+                          {batch.restaurant_delivery.receiver_condition_note}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleConfirmRestaurantReceipt}
+                    className="rounded-xl bg-teal-50/60 border border-teal-100 p-3.5 space-y-2.5"
+                  >
+                    <p className="text-xs font-semibold text-teal-900">
+                      Nghiệm thu khi xe tới bếp / bể nhà hàng:
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Tên Bếp trưởng / Người nhận *"
+                        value={receiverName}
+                        onChange={(e) => setReceiverName(e.target.value)}
+                        className="rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs outline-none focus:border-teal-500"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Tình trạng cá/tôm lúc nhận"
+                        value={conditionNote}
+                        onChange={(e) => setConditionNote(e.target.value)}
+                        className="rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs outline-none focus:border-teal-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={confirmingReceipt}
+                      className="w-full rounded-lg bg-teal-600 hover:bg-teal-700 text-white py-2 px-3 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {confirmingReceipt
+                        ? 'Đang xác nhận...'
+                        : 'Nhà hàng xác nhận đã nhận đủ & đạt chuẩn'}
+                    </button>
+                    {receiptMsg ? (
+                      <p className="text-xs text-emerald-700 font-medium">{receiptMsg}</p>
+                    ) : null}
+                  </form>
+                )}
+              </div>
+            )}
+
             <BatchResult batch={batch} variant="white" />
+
+            {/* CTA cho Nhà hàng muốn đặt chuyến hàng mới trực tiếp từ trại */}
+            <div className="rounded-2xl bg-gradient-to-r from-[#002855] to-teal-700 p-5 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-200">
+                  <Store className="h-3.5 w-3.5" />
+                  Dành cho Nhà hàng Thủy sản &amp; Bếp tiệc
+                </div>
+                <p className="font-bold text-sm">
+                  Cần đặt {batch.species !== '-' ? batch.species : 'thủy sản'} tươi sống vận chuyển
+                  thẳng từ ao lên nhà hàng?
+                </p>
+                <p className="text-xs text-teal-100">
+                  Đặt trực tiếp chủ trại kéo lưới &amp; giao xe sục oxy sống theo khung giờ bếp yêu cầu.
+                </p>
+              </div>
+              <Link
+                href={`/restaurants${
+                  batch.species && batch.species !== '-'
+                    ? `?species=${encodeURIComponent(batch.species)}`
+                    : ''
+                }`}
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white text-[#002855] hover:bg-teal-50 px-4 py-2.5 text-xs font-bold shadow-sm transition-colors"
+              >
+                Đặt chuyến hàng
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         )}
 

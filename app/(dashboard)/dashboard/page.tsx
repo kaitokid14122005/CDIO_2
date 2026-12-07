@@ -11,6 +11,7 @@ import { ProductionChart } from '@/components/dashboard/production-chart'
 import { FeedCostChart } from '@/components/dashboard/feed-cost-chart'
 import { AlertsList } from '@/components/dashboard/alerts-list'
 import { RecentHarvests } from '@/components/dashboard/recent-harvests'
+import { SmartOperationsHub } from '@/components/dashboard/smart-operations-hub'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export default function DashboardPage() {
@@ -45,6 +46,8 @@ export default function DashboardPage() {
       </div>
 
       {kpiData && <KPICards data={kpiData} />}
+
+      <SmartOperationsHub />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ProductionChart data={productionData} />

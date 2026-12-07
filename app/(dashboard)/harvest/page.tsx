@@ -4,7 +4,9 @@
 // VIEW: Harvest Page (Thin Shell)
 // ============================================
 
-import { FileDown, Plus, QrCode, Download, Printer } from 'lucide-react'
+import { useRef } from 'react'
+import { FileDown, Plus, QrCode, Download, Printer, Copy } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -18,6 +20,12 @@ import { useHarvest } from '@/hooks/use-harvest'
 import { formatDate } from '@/lib/formatters'
 import { formatPondLabel } from '@/utils/pond-label'
 import { DatePicker } from '@/components/ui/date-picker'
+import { BatchQrCode } from '@/components/trace/batch-qr-code'
+import {
+  copyBatchTraceLink,
+  downloadQrElementAsPng,
+  printBatchQrLabel,
+} from '@/utils/qr-export'
 
 export default function HarvestPage() {
   const today = new Date()
@@ -37,10 +45,11 @@ export default function HarvestPage() {
     harvestDialogOpen, setHarvestDialogOpen,
     batchDialogOpen, setBatchDialogOpen,
     qrDialogOpen, setQrDialogOpen,
-    handleOpenBatchDialog, handleCreateBatch,
+    handleOpenBatchDialog, handleOpenQrForBatch, handleCreateBatch,
     handleCreateHarvest,
     handleExportHarvests, handleExportBatches,
   } = useHarvest()
+  const qrBoxRef = useRef<HTMLDivElement>(null)
 
   if (loading) {
     return (
@@ -167,6 +176,7 @@ export default function HarvestPage() {
                   <TableHead>Ngày</TableHead>
                   <TableHead>Ao</TableHead>
                   <TableHead className="text-right">KL (kg)</TableHead>
+                  <TableHead className="text-right">Size (con/kg)</TableHead>
                   <TableHead className="text-right">FCR</TableHead>
                   <TableHead></TableHead>
                 </TableRow>
@@ -179,9 +189,15 @@ export default function HarvestPage() {
                       {formatPondLabel({ pond: harvest.pond, pondId: harvest.pondId })}
                     </TableCell>
                     <TableCell className="text-right">{harvest.totalWeight.toLocaleString()}</TableCell>
+                    <TableCell className="text-right">{harvest.averageSize || '-'}</TableCell>
                     <TableCell className="text-right">{harvest.fcr.toFixed(2)}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenBatchDialog(harvest)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Tạo lô hàng & mã QR"
+                        onClick={() => handleOpenBatchDialog(harvest)}
+                      >
                         <QrCode className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -212,8 +228,9 @@ export default function HarvestPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Mã lô</TableHead>
-                    <TableHead>Khách hàng</TableHead>
+                    <TableHead>Khách hàng (Nội bộ)</TableHead>
                     <TableHead>Ngày giao</TableHead>
+                    <TableHead className="text-right">Tem QR</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -222,6 +239,16 @@ export default function HarvestPage() {
                       <TableCell className="font-mono text-sm">{batch.batchCode}</TableCell>
                       <TableCell>{batch.customerName}</TableCell>
                       <TableCell>{formatDate(batch.deliveryDate)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Xem & in mã QR"
+                          onClick={() => handleOpenQrForBatch(batch)}
+                        >
+                          <QrCode className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -278,22 +305,67 @@ export default function HarvestPage() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-center">Mã QR Lô hàng</DialogTitle>
-            <DialogDescription className="text-center">{newBatch?.batchCode}</DialogDescription>
+            <DialogDescription className="text-center font-mono font-semibold text-primary">
+              {newBatch?.batchCode}
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col items-center py-6">
-            <div className="rounded-lg border-2 border-dashed p-8 bg-white">
-              <div className="w-48 h-48 bg-muted flex items-center justify-center">
-                <QrCode className="h-32 w-32 text-foreground" />
-              </div>
+          <div className="flex flex-col items-center py-4">
+            <div ref={qrBoxRef} className="rounded-xl border-2 border-dashed p-5 bg-white">
+              {newBatch?.batchCode ? (
+                <BatchQrCode batchCode={newBatch.batchCode} size={176} />
+              ) : null}
             </div>
-            <p className="mt-4 text-sm text-muted-foreground text-center">Scan để truy xuất nguồn gốc sản phẩm</p>
+            <p className="mt-3 text-xs text-muted-foreground text-center">
+              Quét bằng camera điện thoại để xem hồ sơ truy xuất (ẩn đơn giá &amp; tên mối mua)
+            </p>
           </div>
-          <DialogFooter className="flex gap-2 sm:gap-2">
-            <Button variant="outline" className="flex-1">
-              <Download className="mr-2 h-4 w-4" />Tải ảnh QR
+          <DialogFooter className="grid grid-cols-3 gap-2 sm:space-x-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                if (!newBatch?.batchCode) return
+                await copyBatchTraceLink(newBatch.batchCode)
+                toast.success('Đã sao chép link truy xuất để gửi Zalo')
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy link
             </Button>
-            <Button className="flex-1">
-              <Printer className="mr-2 h-4 w-4" />In phiếu
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                if (!newBatch?.batchCode) return
+                const ok = await downloadQrElementAsPng(qrBoxRef.current, newBatch.batchCode)
+                if (ok) toast.success('Đã tải ảnh QR PNG')
+              }}
+            >
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Tải QR
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                if (!newBatch?.batchCode) return
+                printBatchQrLabel(qrBoxRef.current, {
+                  batchCode: newBatch.batchCode,
+                  weightKg: selectedHarvest?.totalWeight,
+                  averageSize: selectedHarvest?.averageSize,
+                  harvestDate: selectedHarvest?.harvestDate
+                    ? selectedHarvest.harvestDate.toISOString()
+                    : undefined,
+                  pondLabel: selectedHarvest
+                    ? formatPondLabel({
+                        pond: selectedHarvest.pond,
+                        pondId: selectedHarvest.pondId,
+                      })
+                    : undefined,
+                })
+              }}
+            >
+              <Printer className="mr-1.5 h-3.5 w-3.5" />
+              In phiếu
             </Button>
           </DialogFooter>
         </DialogContent>

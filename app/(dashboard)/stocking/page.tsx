@@ -19,6 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { PondRepository } from '@/repositories/pond.repository'
 import { ApiService } from '@/services/api'
+import { exportPondsToExcel } from '@/services/export'
 import type { Pond, Species } from '@/models/types'
 import { DatePicker } from '@/components/ui/date-picker'
 
@@ -84,13 +85,14 @@ export default function StockingPage() {
       setSaving(true)
       setError(null)
 
-      // Update the pond's stocking info + change status to active
+      // Update the pond's stocking info + reset culture_start_date + change status to active
       const { supabase } = await import('@/lib/supabase')
       const { error: updateError } = await supabase
         .from('ponds')
         .update({
           species_id: draftSpeciesId,
           stocking_date: draftStockingDate,
+          culture_start_date: draftStockingDate.toISOString().slice(0, 10),
           stocking_quantity: Number(draftQuantity),
           status: 'active',
         })
@@ -136,7 +138,7 @@ export default function StockingPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline">
+          <Button variant="outline" onClick={() => exportPondsToExcel(ponds)}>
             <FileDown className="mr-2 h-4 w-4" />
             Xuất Excel
           </Button>

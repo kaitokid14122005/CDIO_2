@@ -1,37 +1,68 @@
 import { NextResponse } from 'next/server'
-import { supabaseServer } from '@/lib/supabase-server'
+import { createClient } from '@supabase/supabase-js'
 
-export async function GET() {
+function createAuthenticatedClient(request: Request) {
+  const authHeader = request.headers.get('Authorization')
+  if (!authHeader) return null
+  const token = authHeader.replace('Bearer ', '').trim()
+  if (!token) return null
+
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    }
+  )
+}
+
+export async function GET(request: Request) {
   try {
-    // 1. Get all sensor readings
-    const { data: readings } = await supabaseServer
-      .from('sensor_readings')
-      .select('*')
-      .order('measured_at', { ascending: false })
-    
-    // 2. Get all ponds
-    const { data: ponds } = await supabaseServer
+    const supabase = createAuthenticatedClient(request)
+    if (!supabase) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const { data: ponds } = await supabase
       .from('ponds')
       .select('id, code, name')
+      .eq('user_id', user.id)
+      .is('deleted_at', null)
 
-    const pondMap = new Map(ponds?.map(p => [p.id, p]))
+    const pondIds = (ponds ?? []).map((p) => p.id)
+    const { data: readings } =
+      pondIds.length > 0
+        ? await supabase
+            .from('sensor_readings')
+            .select('*')
+            .in('pond_id', pondIds)
+            .order('measured_at', { ascending: false })
+            .limit(100)
+        : { data: [] as any[] }
 
-    // 3. Analyze readings
-    const analyzedReadings = readings?.map(r => ({
+    const pondMap = new Map(ponds?.map((p) => [p.id, p]))
+    const analyzedReadings = readings?.map((r) => ({
       ...r,
-      pond_info: pondMap.get(r.pond_id) || 'ORPHANED'
+      pond_info: pondMap.get(r.pond_id) || 'ORPHANED',
     }))
 
-    // 4. Find the pH 8.7 reading
-    const targetReading = readings?.find(r => Math.abs(r.ph - 8.7) < 0.01)
-
     return NextResponse.json({
-      totalReadings: readings?.length,
-      targetReadingFound: targetReading,
-      pondsInDb: ponds,
-      allReadingsWithPondInfo: analyzedReadings?.slice(0, 50)
+      totalReadings: readings?.length ?? 0,
+      pondsInDb: ponds ?? [],
+      allReadingsWithPondInfo: analyzedReadings?.slice(0, 50) ?? [],
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message })
+    return NextResponse.json({ error: err.message }, { status: 500 })
   }
 }

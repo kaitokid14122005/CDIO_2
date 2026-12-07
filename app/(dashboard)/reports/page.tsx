@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/table'
 import { ApiService, type QuarterSelection } from '@/services/api'
 import type { ReportOverview } from '@/services/api'
+import { exportToExcel } from '@/services/export'
 
 const reportTypes = [
   {
@@ -102,6 +103,17 @@ export default function ReportsPage() {
     return `${Math.round(value).toLocaleString('vi-VN')} đ`
   }
 
+  const handleQuickExportReport = (reportId: string) => {
+    const rows = yearlyData.map((r) => ({
+      Quy: r.quarter.toUpperCase().replace('Q', 'Quý '),
+      'San Luong (kg)': r.productionKg,
+      'Doanh Thu (VND)': Math.round(r.revenueVnd || 0),
+      'Chi Phi (VND)': Math.round(r.costVnd || 0),
+      'Loi Nhuan (VND)': Math.round(r.profitVnd || 0),
+    }))
+    exportToExcel(rows, `bao-cao-${reportId}-${year}`, `Nam ${year}`)
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -142,11 +154,16 @@ export default function ReportsPage() {
             <CardContent>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" className="flex-1" asChild>
-                  <Link href={report.id === 'inventory' ? '/inventory' : `/reports/detail?tab=${report.id}&year=${year}`}>
+                  <Link href={`/reports/detail?tab=${report.id}&year=${year}`}>
                     Xem chi tiết
                   </Link>
                 </Button>
-                <Button variant="outline" size="sm">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Tải nhanh Excel báo cáo năm"
+                  onClick={() => handleQuickExportReport(report.id)}
+                >
                   <FileDown className="h-4 w-4" />
                 </Button>
               </div>

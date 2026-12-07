@@ -65,6 +65,13 @@ export function useHarvest() {
     setBatchDialogOpen(true)
   }
 
+  const handleOpenQrForBatch = (batch: Batch) => {
+    setNewBatch(batch)
+    const linkedHarvest = harvests.find((h) => h.id === batch.harvestId) ?? null
+    setSelectedHarvest(linkedHarvest)
+    setQrDialogOpen(true)
+  }
+
   const handleCreateBatch = async () => {
     if (!selectedHarvest?.id) return
 
@@ -180,6 +187,7 @@ export function useHarvest() {
     qrDialogOpen,
     setQrDialogOpen,
     handleOpenBatchDialog,
+    handleOpenQrForBatch,
     handleCreateBatch,
     handleCreateHarvest,
     handleExportHarvests,

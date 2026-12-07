@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Package, History, AlertTriangle, Loader2, Search, Filter } from 'lucide-react'
+import { Plus, ArrowUpDown, Package, History, Loader2, FileDown } from 'lucide-react'
+import { exportToExcel } from '@/services/export'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +28,7 @@ export default function InventoryPage() {
   
   // Form state
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [transactionMode, setTransactionMode] = useState<'in' | 'out'>('in')
   const [itemType, setItemType] = useState<'feed' | 'medicine'>('feed')
   const [itemId, setItemId] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -60,19 +62,21 @@ export default function InventoryPage() {
 
   const stockSummary = useMemo(() => {
     const inMap = new Map<string, number>()
+    const outMap = new Map<string, number>()
     transactions.forEach(tx => {
+      const key = `${tx.itemType}_${tx.itemId}`
       if (tx.transactionType === 'in') {
-        const key = `${tx.itemType}_${tx.itemId}`
-        inMap.set(key, (inMap.get(key) || 0) + tx.quantity)
+        inMap.set(key, (inMap.get(key) || 0) + Number(tx.quantity || 0))
+      } else if (tx.transactionType === 'out') {
+        outMap.set(key, (outMap.get(key) || 0) + Number(tx.quantity || 0))
       }
     })
 
-    const outMap = new Map<string, number>()
     feedingLogs.forEach(log => {
       const feed = feedTypes.find(f => f.name.toLowerCase().trim() === (log.feedType || '').toLowerCase().trim())
       if (feed) {
         const key = `feed_${feed.id}`
-        outMap.set(key, (outMap.get(key) || 0) + Number(log.amount))
+        outMap.set(key, (outMap.get(key) || 0) + Number(log.amount || 0))
       }
     })
 
@@ -118,9 +122,17 @@ export default function InventoryPage() {
   }
 
   const handleSave = async () => {
-    if (!itemId || !quantity) {
-      toast.error('Vui lòng điền đầy đủ thông tin')
+    if (!itemId || !quantity || Number(quantity) <= 0) {
+      toast.error('Vui lòng chọn vật tư và nhập số lượng hợp lệ')
       return
+    }
+
+    if (transactionMode === 'out') {
+      const existing = stockSummary.find((i) => i.id === itemId)
+      if (existing && Number(quantity) > existing.current) {
+        toast.error(`Số lượng xuất vượt quá tồn kho hiện tại (${existing.current} ${existing.unit})`)
+        return
+      }
     }
 
     try {
@@ -137,13 +149,13 @@ export default function InventoryPage() {
       await InventoryRepository.create({
         itemType,
         itemId,
-        transactionType: 'in',
+        transactionType: transactionMode,
         quantity: Number(quantity),
         unitPrice: price,
         notes,
         transactionDate: new Date(),
       })
-      toast.success('Nhập kho thành công')
+      toast.success(transactionMode === 'in' ? 'Nhập kho thành công' : 'Xuất kho thành công')
       setDialogOpen(false)
       // Reset form
       setItemId('')
@@ -179,25 +191,82 @@ export default function InventoryPage() {
           <h1 className="text-2xl font-bold tracking-tight">Kho vật tư</h1>
           <p className="text-muted-foreground">Quản lý nhập xuất và tồn kho thức ăn, thuốc</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() =>
+              exportToExcel(
+                stockSummary.map((i) => ({
+                  Loai: i.type,
+                  'Ten Vat Tu': i.name,
+                  'Tong Nhap': i.totalIn,
+                  'Tong Xuat': i.totalOut,
+                  'Ton Kho': i.current,
+                  'Don Vi': i.unit,
+                })),
+                'ton-kho-vat-tu',
+                'Ton Kho'
+              )
+            }
+          >
+            <FileDown className="mr-2 h-4 w-4" />
+            Xuất Excel
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setTransactionMode('out')
+              setDialogOpen(true)
+            }}
+          >
+            <ArrowUpDown className="mr-2 h-4 w-4" />
+            Xuất kho vật tư
+          </Button>
+          <Button
+            onClick={() => {
+              setTransactionMode('in')
+              setDialogOpen(true)
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Nhập kho mới
+          </Button>
+        </div>
+
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus className="mr-2 h-4 w-4" />Nhập kho mới</Button>
-          </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Phiếu nhập kho</DialogTitle>
-              <DialogDescription>Ghi nhận vật tư mới nhập vào kho</DialogDescription>
+              <DialogTitle>
+                {transactionMode === 'in' ? 'Phiếu nhập kho' : 'Phiếu xuất kho sử dụng'}
+              </DialogTitle>
+              <DialogDescription>
+                {transactionMode === 'in'
+                  ? 'Ghi nhận vật tư mới nhập vào kho'
+                  : 'Ghi nhận xuất thuốc, hóa chất hoặc thức ăn ra khỏi kho'}
+              </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label>Loại vật tư</Label>
-                <Select value={itemType} onValueChange={(v: any) => { setItemType(v); setItemId('') }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="feed">Thức ăn</SelectItem>
-                    <SelectItem value="medicine">Thuốc / Hóa chất</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-2">
+                  <Label>Loại phiếu</Label>
+                  <Select value={transactionMode} onValueChange={(v: any) => setTransactionMode(v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="in">Nhập kho (+)</SelectItem>
+                      <SelectItem value="out">Xuất kho (-)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label>Loại vật tư</Label>
+                  <Select value={itemType} onValueChange={(v: any) => { setItemType(v); setItemId('') }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="feed">Thức ăn</SelectItem>
+                      <SelectItem value="medicine">Thuốc / Hóa chất</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="grid gap-2">
                 <Label>Tên vật tư *</Label>
@@ -225,7 +294,7 @@ export default function InventoryPage() {
               <Button variant="outline" onClick={() => setDialogOpen(false)}>Hủy</Button>
               <Button onClick={handleSave} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Xác nhận nhập
+                {transactionMode === 'in' ? 'Xác nhận nhập' : 'Xác nhận xuất'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -311,7 +380,14 @@ export default function InventoryPage() {
                           <span className="text-xs text-muted-foreground">{tx.itemType === 'feed' ? 'Thức ăn' : 'Thuốc'}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-medium text-success">+{tx.quantity.toLocaleString()}</TableCell>
+                      <TableCell
+                        className={`text-right font-medium ${
+                          tx.transactionType === 'out' ? 'text-destructive' : 'text-success'
+                        }`}
+                      >
+                        {tx.transactionType === 'out' ? '-' : '+'}
+                        {tx.quantity.toLocaleString()}
+                      </TableCell>
                       <TableCell className="text-right">{getItemPrice(tx.itemType, tx.itemId).toLocaleString()} đ</TableCell>
                       <TableCell className="text-right">{(tx.quantity * getItemPrice(tx.itemType, tx.itemId)).toLocaleString()} đ</TableCell>
                       <TableCell className="text-muted-foreground max-w-[200px] truncate">{tx.notes || '-'}</TableCell>

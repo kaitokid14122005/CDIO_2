@@ -246,10 +246,42 @@ export const DiaryRepository = {
     return (data || []).map((dbM: any) => ({
       id: dbM.id,
       pondId: dbM.pond_id,
-      quantity: dbM.quantity,
-      cause: dbM.cause,
+      quantity: Number(dbM.quantity || 0),
+      cause: dbM.cause ?? undefined,
       loggedAt: new Date(dbM.logged_at),
       createdAt: new Date(dbM.created_at),
     }))
+  },
+
+  async createMortalityLog(
+    log: Omit<MortalityLog, 'id' | 'createdAt'>
+  ): Promise<MortalityLog> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const loggedAtIso =
+      log.loggedAt instanceof Date ? log.loggedAt.toISOString() : log.loggedAt
+
+    const { data, error } = await supabase
+      .from('mortality_logs')
+      .insert({
+        user_id: user.id,
+        pond_id: log.pondId,
+        quantity: Number(log.quantity),
+        cause: log.cause?.trim() || null,
+        logged_at: loggedAtIso,
+      })
+      .select('*')
+      .single()
+
+    if (error) throw error
+    return {
+      id: data.id,
+      pondId: data.pond_id,
+      quantity: Number(data.quantity || 0),
+      cause: data.cause ?? undefined,
+      loggedAt: new Date(data.logged_at),
+      createdAt: new Date(data.created_at),
+    }
   },
 }

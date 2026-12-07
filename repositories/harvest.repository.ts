@@ -155,7 +155,96 @@ export const HarvestRepository = {
       console.error('Supabase raw error inside createBatch:', JSON.stringify(error, null, 2))
       throw error
     }
+
+    // Tự động ghi nhận mốc hành trình đầu tiên ("Thu hoạch") cho lô hàng mới
+    try {
+      await supabase.from('batch_timeline').insert({
+        batch_id: data.id,
+        stage: 'Thu hoạch',
+        note: 'Thu hoạch tại ao nuôi và khởi tạo mã lô truy xuất nguồn gốc',
+      })
+    } catch (timelineErr) {
+      console.warn('Could not auto-insert initial batch_timeline:', timelineErr)
+    }
+
     return this.mapBatchToModel(data)
+  },
+
+  async updateBatchStatus(
+    batchId: string,
+    status: 'pending' | 'processing' | 'shipped' | 'delivered'
+  ): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase
+      .from('batches')
+      .update({ status })
+      .eq('id', batchId)
+      .eq('user_id', user.id)
+
+    if (error) throw error
+  },
+
+  async addBatchTimelineItem(input: {
+    batchId: string
+    stage: string
+    location?: string
+    note?: string
+    autoStatus?: 'pending' | 'processing' | 'shipped' | 'delivered'
+  }): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase.from('batch_timeline').insert({
+      batch_id: input.batchId,
+      stage: input.stage.trim(),
+      location: input.location?.trim() || null,
+      note: input.note?.trim() || null,
+    })
+
+    if (error) throw error
+
+    if (input.autoStatus) {
+      await supabase
+        .from('batches')
+        .update({ status: input.autoStatus })
+        .eq('id', input.batchId)
+        .eq('user_id', user.id)
+    }
+  },
+
+  async addBatchCertificate(input: {
+    batchId: string
+    certType: string
+    issuedBy: string
+    issuedDate?: string
+    fileUrl?: string
+  }): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase.from('batch_certificates').insert({
+      batch_id: input.batchId,
+      cert_type: input.certType.trim(),
+      issued_by: input.issuedBy.trim() || null,
+      issued_date: input.issuedDate || null,
+      file_url: input.fileUrl?.trim() || null,
+    })
+
+    if (error) throw error
+  },
+
+  async deleteBatchCertificate(certId: string): Promise<void> {
+    const { data: { user } } = await getCurrentUser()
+    if (!user) throw new Error('Unauthorized')
+
+    const { error } = await supabase
+      .from('batch_certificates')
+      .delete()
+      .eq('id', certId)
+
+    if (error) throw error
   },
 
   mapHarvestToModel(dbH: any): Harvest {

@@ -133,6 +133,7 @@ export function useIotDashboard() {
     loading,
     error,
     readings,
+    activePonds,
     latestByPond,
     stats,
     refreshing,

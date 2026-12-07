@@ -1,10 +1,22 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import { toast } from 'sonner'
 import { ApiService } from '@/services/api'
-import { exportFeedingLogsToExcel, exportWaterParametersToExcel } from '@/services/export'
-import { supabase } from '@/lib/supabase'
-import type { Pond, FeedingLog, WaterParameter, Treatment, FeedType } from '@/models/types'
+import {
+  exportFeedingLogsToExcel,
+  exportWaterParametersToExcel,
+  exportToExcel,
+} from '@/services/export'
+import type {
+  Pond,
+  FeedingLog,
+  WaterParameter,
+  Treatment,
+  FeedType,
+  MortalityLog,
+  Medicine,
+} from '@/models/types'
 
 export function useDiary() {
   const [loading, setLoading] = useState(true)
@@ -13,7 +25,9 @@ export function useDiary() {
   const [feedingLogs, setFeedingLogs] = useState<FeedingLog[]>([])
   const [waterParams, setWaterParams] = useState<WaterParameter[]>([])
   const [treatments, setTreatments] = useState<Treatment[]>([])
+  const [mortalityLogs, setMortalityLogs] = useState<MortalityLog[]>([])
   const [feedTypes, setFeedTypes] = useState<FeedType[]>([])
+  const [medicines, setMedicines] = useState<Medicine[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -41,25 +55,27 @@ export function useDiary() {
   const [draftDiseaseName, setDraftDiseaseName] = useState('')
   const [draftMedicineName, setDraftMedicineName] = useState('')
   const [draftDosage, setDraftDosage] = useState('')
-  const [draftStartDate, setDraftStartDate] = useState<Date | undefined>()
+  const [draftStartDate, setDraftStartDate] = useState<Date | undefined>(new Date())
   const [draftEndDate, setDraftEndDate] = useState<Date | undefined>()
   const [draftDiseaseNotes, setDraftDiseaseNotes] = useState('')
 
   // Mortality draft
-  const [draftMortalityDate, setDraftMortalityDate] = useState<Date | undefined>()
+  const [draftMortalityDate, setDraftMortalityDate] = useState<Date | undefined>(new Date())
   const [draftMortalityCount, setDraftMortalityCount] = useState('')
   const [draftMortalityNotes, setDraftMortalityNotes] = useState('')
 
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const [pondsData, feedTypesData] = await Promise.all([
+        const [pondsData, feedTypesData, medicinesData] = await Promise.all([
           ApiService.getPonds(),
           ApiService.getFeedTypes(),
+          ApiService.getMedicines(),
         ])
         const active = pondsData.filter((p) => p.status === 'active' || p.status === 'warning')
         setPonds(active)
         setFeedTypes(feedTypesData)
+        setMedicines(medicinesData)
         if (active.length > 0) setSelectedPondId(active[0].id)
       } catch (err) {
         setError('Không thể tải dữ liệu ban đầu')
@@ -71,48 +87,56 @@ export function useDiary() {
     loadInitialData()
   }, [])
 
-  useEffect(() => {
-    if (!selectedPondId) return
-    async function loadPondData() {
-      try {
-        const [feeding, water, treatment] = await Promise.all([
-          ApiService.getFeedingLogs(selectedPondId, 1000),
-          ApiService.getWaterParameters(selectedPondId, 1000),
-          ApiService.getTreatments(selectedPondId),
-        ])
-        setFeedingLogs(feeding)
-        setWaterParams(water)
-        setTreatments(treatment)
-      } catch (err) {
-        console.error('Failed to load pond data:', err)
-      }
-    }
-    loadPondData()
-  }, [selectedPondId])
-
-  const currentPond = useMemo(() => ponds.find((p) => p.id === selectedPondId), [ponds, selectedPondId])
-
-  const waterChartData = useMemo(() =>
-    waterParams.map((param) => ({
-      date: new Date(param.measuredAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-      pH: param.ph,
-      DO: param.dissolvedOxygen,
-      'Nhiệt độ': param.temperature,
-    })),
-    [waterParams]
-  )
-
-  const reloadPondData = async () => {
-    if (!selectedPondId) return
-    const [feeding, water, treatment] = await Promise.all([
-      ApiService.getFeedingLogs(selectedPondId, 1000),
-      ApiService.getWaterParameters(selectedPondId, 1000),
-      ApiService.getTreatments(selectedPondId),
+  const reloadPondData = async (pondId = selectedPondId) => {
+    if (!pondId) return
+    const [feeding, water, treatment, mortality] = await Promise.all([
+      ApiService.getFeedingLogs(pondId, 1000),
+      ApiService.getWaterParameters(pondId, 1000),
+      ApiService.getTreatments(pondId),
+      ApiService.getMortalityLogs(pondId),
     ])
     setFeedingLogs(feeding)
     setWaterParams(water)
     setTreatments(treatment)
+    setMortalityLogs(mortality)
   }
+
+  useEffect(() => {
+    if (!selectedPondId) return
+    reloadPondData(selectedPondId).catch((err) => {
+      console.error('Failed to load pond data:', err)
+    })
+  }, [selectedPondId])
+
+  const currentPond = useMemo(
+    () => ponds.find((p) => p.id === selectedPondId),
+    [ponds, selectedPondId]
+  )
+
+  const waterChartData = useMemo(
+    () =>
+      [...waterParams]
+        .reverse()
+        .map((param) => ({
+          date: new Date(param.measuredAt).toLocaleDateString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+          }),
+          pH: param.ph,
+          DO: param.dissolvedOxygen,
+          'Nhiệt độ': param.temperature,
+        })),
+    [waterParams]
+  )
+
+  const mortalitySummary = useMemo(() => {
+    const totalDead = mortalityLogs.reduce((sum, m) => sum + Number(m.quantity || 0), 0)
+    const stocked = Number(currentPond?.stockingQuantity || 0)
+    const remaining = stocked > 0 ? Math.max(0, stocked - totalDead) : null
+    const survivalPct =
+      stocked > 0 ? Math.max(0, Math.min(100, ((stocked - totalDead) / stocked) * 100)) : null
+    return { totalDead, stocked, remaining, survivalPct }
+  }, [mortalityLogs, currentPond?.stockingQuantity])
 
   // ---- Save Feeding Log ----
   const handleSaveFeeding = async () => {
@@ -138,6 +162,7 @@ export function useDiary() {
       setDraftSession('morning')
       setDraftFeedNotes('')
       setDraftFeedDate(new Date())
+      toast.success('Đã lưu nhật ký cho ăn')
     } catch (err) {
       console.error('Failed to save feeding log:', err)
       setError('Không thể lưu nhật ký cho ăn')
@@ -170,6 +195,7 @@ export function useDiary() {
       setDraftTemp('')
       setDraftSalinity('')
       setDraftWaterDate(new Date())
+      toast.success('Đã lưu thông số môi trường nước')
     } catch (err) {
       console.error('Failed to save water param:', err)
       setError('Không thể lưu thông số nước')
@@ -201,9 +227,10 @@ export function useDiary() {
       setDraftDiseaseName('')
       setDraftMedicineName('')
       setDraftDosage('')
-      setDraftStartDate(undefined)
+      setDraftStartDate(new Date())
       setDraftEndDate(undefined)
       setDraftDiseaseNotes('')
+      toast.success('Đã lưu nhật ký điều trị bệnh & thuốc')
     } catch (err) {
       console.error('Failed to save treatment:', err)
       setError('Không thể lưu thông tin điều trị')
@@ -212,28 +239,27 @@ export function useDiary() {
     }
   }
 
-  // ---- Save Mortality ----
+  // ---- Save Mortality (Fixed Supabase column mapping: quantity, cause, logged_at, user_id) ----
   const handleSaveMortality = async () => {
-    if (!selectedPondId || !draftMortalityCount || !draftMortalityDate) {
-      setError('Vui lòng nhập ngày và số lượng hao hụt')
+    if (!selectedPondId || !draftMortalityCount || Number(draftMortalityCount) <= 0 || !draftMortalityDate) {
+      setError('Vui lòng nhập ngày và số lượng hao hụt hợp lệ')
       return
     }
     try {
       setSaving(true)
       setError(null)
-      const { error: dbError } = await supabase
-        .from('mortality_logs')
-        .insert({
-          pond_id: selectedPondId,
-          date: draftMortalityDate.toISOString().split('T')[0],
-          count: Number(draftMortalityCount),
-          notes: draftMortalityNotes,
-        })
-      if (dbError) throw dbError
+      await ApiService.addMortalityLog({
+        pondId: selectedPondId,
+        quantity: Number(draftMortalityCount),
+        cause: draftMortalityNotes,
+        loggedAt: draftMortalityDate,
+      })
+      await reloadPondData()
       setMortalityDialogOpen(false)
-      setDraftMortalityDate(undefined)
+      setDraftMortalityDate(new Date())
       setDraftMortalityCount('')
       setDraftMortalityNotes('')
+      toast.success('Đã ghi nhận nhật ký hao hụt')
     } catch (err) {
       console.error('Failed to save mortality:', err)
       setError('Không thể lưu hao hụt')
@@ -243,45 +269,92 @@ export function useDiary() {
   }
 
   const handleExportFeeding = () => exportFeedingLogsToExcel(feedingLogs)
-  const handleExportWater = () => exportWaterParametersToExcel(waterParams, currentPond?.name || 'ao')
+  const handleExportWater = () =>
+    exportWaterParametersToExcel(waterParams, currentPond?.name || 'ao')
+  const handleExportMortality = () =>
+    exportToExcel(
+      mortalityLogs.map((m) => ({
+        Ngay: new Date(m.loggedAt).toLocaleDateString('vi-VN'),
+        'So Luong Hao Hut (con)': m.quantity,
+        'Nguyen Nhan / Ghi Chu': m.cause || '-',
+      })),
+      `nhat-ky-hao-hut-${currentPond?.code || 'ao'}`,
+      'Hao Hut'
+    )
 
   return {
-    loading, error, saving,
-    ponds, selectedPondId, setSelectedPondId, currentPond,
-    feedingLogs, waterParams, treatments, waterChartData,
+    loading,
+    error,
+    saving,
+    ponds,
+    selectedPondId,
+    setSelectedPondId,
+    currentPond,
+    feedingLogs,
+    waterParams,
+    treatments,
+    mortalityLogs,
+    mortalitySummary,
+    waterChartData,
     feedTypes,
+    medicines,
 
-    feedingDialogOpen, setFeedingDialogOpen,
-    draftFeedType, setDraftFeedType,
-    draftAmount, setDraftAmount,
-    draftSession, setDraftSession,
-    draftFeedNotes, setDraftFeedNotes,
-    draftFeedDate, setDraftFeedDate,
+    feedingDialogOpen,
+    setFeedingDialogOpen,
+    draftFeedType,
+    setDraftFeedType,
+    draftAmount,
+    setDraftAmount,
+    draftSession,
+    setDraftSession,
+    draftFeedNotes,
+    setDraftFeedNotes,
+    draftFeedDate,
+    setDraftFeedDate,
     handleSaveFeeding,
 
-    waterDialogOpen, setWaterDialogOpen,
-    draftPh, setDraftPh,
-    draftDo, setDraftDo,
-    draftTemp, setDraftTemp,
-    draftSalinity, setDraftSalinity,
-    draftWaterDate, setDraftWaterDate,
+    waterDialogOpen,
+    setWaterDialogOpen,
+    draftPh,
+    setDraftPh,
+    draftDo,
+    setDraftDo,
+    draftTemp,
+    setDraftTemp,
+    draftSalinity,
+    setDraftSalinity,
+    draftWaterDate,
+    setDraftWaterDate,
     handleSaveWater,
 
-    diseaseDialogOpen, setDiseaseDialogOpen,
-    draftDiseaseName, setDraftDiseaseName,
-    draftMedicineName, setDraftMedicineName,
-    draftDosage, setDraftDosage,
-    draftStartDate, setDraftStartDate,
-    draftEndDate, setDraftEndDate,
-    draftDiseaseNotes, setDraftDiseaseNotes,
+    diseaseDialogOpen,
+    setDiseaseDialogOpen,
+    draftDiseaseName,
+    setDraftDiseaseName,
+    draftMedicineName,
+    setDraftMedicineName,
+    draftDosage,
+    setDraftDosage,
+    draftStartDate,
+    setDraftStartDate,
+    draftEndDate,
+    setDraftEndDate,
+    draftDiseaseNotes,
+    setDraftDiseaseNotes,
     handleSaveTreatment,
 
-    mortalityDialogOpen, setMortalityDialogOpen,
-    draftMortalityDate, setDraftMortalityDate,
-    draftMortalityCount, setDraftMortalityCount,
-    draftMortalityNotes, setDraftMortalityNotes,
+    mortalityDialogOpen,
+    setMortalityDialogOpen,
+    draftMortalityDate,
+    setDraftMortalityDate,
+    draftMortalityCount,
+    setDraftMortalityCount,
+    draftMortalityNotes,
+    setDraftMortalityNotes,
     handleSaveMortality,
 
-    handleExportFeeding, handleExportWater,
+    handleExportFeeding,
+    handleExportWater,
+    handleExportMortality,
   }
 }

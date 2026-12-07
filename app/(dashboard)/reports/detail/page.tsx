@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ProductionReportTab } from './_tabs/production'
 import { RevenueReportTab } from './_tabs/revenue'
 import { CostReportTab } from './_tabs/cost'
-// import { InventoryReportTab } from './_tabs/inventory'
+import { InventoryReportTab } from './_tabs/inventory'
 import { ApiService } from '@/services/api'
 
 const currentYear = new Date().getFullYear()
@@ -85,7 +85,7 @@ function ReportDetailContent() {
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 lg:w-[450px]">
+        <TabsList className="grid w-full grid-cols-4 lg:w-[580px]">
           <TabsTrigger
             value="production"
             className="flex items-center gap-2"
@@ -113,6 +113,15 @@ function ReportDetailContent() {
             <DollarSign className="h-4 w-4" />
             <span className="hidden sm:inline">Chi phí</span>
           </TabsTrigger>
+          <TabsTrigger
+            value="inventory"
+            className="flex items-center gap-2"
+            tabIndex={0}
+            aria-expanded={activeTab === 'inventory'}
+          >
+            <Package className="h-4 w-4" />
+            <span className="hidden sm:inline">Tồn kho</span>
+          </TabsTrigger>
         </TabsList>
 
         <div className="mt-6">
@@ -135,6 +144,9 @@ function ReportDetailContent() {
               </TabsContent>
               <TabsContent value="cost">
                 <CostReportTab data={data} year={Number(year)} />
+              </TabsContent>
+              <TabsContent value="inventory">
+                <InventoryReportTab data={data} />
               </TabsContent>
             </>
           )}

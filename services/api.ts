@@ -202,16 +202,18 @@ export const ApiService = {
     const profitCurrent = revenueCurrent - costCurrent
     const profitPrevious = revenuePrevious - costPrevious
 
-    // Calculate Inventory Status
+    // Calculate Inventory Status (bao gồm cả phiếu nhập 'in' và phiếu xuất 'out')
     const stockIn = new Map<string, number>()
+    const stockOut = new Map<string, number>()
     inventoryTransactions.forEach((tx) => {
       const key = `${tx.itemType}_${tx.itemId}`
       if (tx.transactionType === 'in') {
-        stockIn.set(key, (stockIn.get(key) || 0) + tx.quantity)
+        stockIn.set(key, (stockIn.get(key) || 0) + Number(tx.quantity || 0))
+      } else if (tx.transactionType === 'out') {
+        stockOut.set(key, (stockOut.get(key) || 0) + Number(tx.quantity || 0))
       }
     })
 
-    const stockOut = new Map<string, number>()
     allFeedLogs.forEach((log) => {
       const feedType = feedTypes.find(f => normalizeText(f.name) === normalizeText(log.feedType || ''))
       if (feedType) {
@@ -354,9 +356,11 @@ export const ApiService = {
   getFeedingLogs: DiaryRepository.findFeedingLogs.bind(DiaryRepository),
   addFeedingLog: DiaryRepository.createFeedingLog.bind(DiaryRepository),
 
-  // ---- Treatments ----
+  // ---- Treatments & Mortality ----
   getTreatments: DiaryRepository.findTreatments.bind(DiaryRepository),
   addTreatment: DiaryRepository.createTreatment.bind(DiaryRepository),
+  getMortalityLogs: DiaryRepository.findMortalityLogs.bind(DiaryRepository),
+  addMortalityLog: DiaryRepository.createMortalityLog.bind(DiaryRepository),
 
   // ---- Harvests ----
   getHarvests: HarvestRepository.findAll.bind(HarvestRepository),
@@ -367,6 +371,10 @@ export const ApiService = {
   getBatches: HarvestRepository.findAllBatches.bind(HarvestRepository),
   getBatchByCode: HarvestRepository.findBatchByCode.bind(HarvestRepository),
   createBatch: HarvestRepository.createBatch.bind(HarvestRepository),
+  updateBatchStatus: HarvestRepository.updateBatchStatus.bind(HarvestRepository),
+  addBatchTimelineItem: HarvestRepository.addBatchTimelineItem.bind(HarvestRepository),
+  addBatchCertificate: HarvestRepository.addBatchCertificate.bind(HarvestRepository),
+  deleteBatchCertificate: HarvestRepository.deleteBatchCertificate.bind(HarvestRepository),
 
   // ---- Traceability (Business Logic phức tạp) ----
   async getTraceabilityData(batchCode: string): Promise<TraceabilityData | null> {

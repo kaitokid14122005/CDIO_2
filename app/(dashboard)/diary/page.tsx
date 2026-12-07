@@ -1,6 +1,6 @@
 'use client'
 
-import { FileDown, Plus, Loader2 } from 'lucide-react'
+import { FileDown, Plus, Loader2, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -21,7 +21,7 @@ export default function DiaryPage() {
   const {
     loading, error, saving,
     ponds, selectedPondId, setSelectedPondId, currentPond,
-    feedingLogs, waterParams, treatments, waterChartData, feedTypes,
+    feedingLogs, waterParams, treatments, mortalityLogs, mortalitySummary, waterChartData, feedTypes, medicines,
 
     feedingDialogOpen, setFeedingDialogOpen,
     draftFeedType, setDraftFeedType,
@@ -54,8 +54,12 @@ export default function DiaryPage() {
     draftMortalityNotes, setDraftMortalityNotes,
     handleSaveMortality,
 
-    handleExportFeeding, handleExportWater,
+    handleExportFeeding, handleExportWater, handleExportMortality,
   } = useDiary()
+
+  const selectedMedInfo = medicines.find(
+    (m) => m.name.toLowerCase().trim() === draftMedicineName.toLowerCase().trim()
+  )
 
   if (loading) {
     return (
@@ -343,14 +347,39 @@ export default function DiaryPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
-                          <Label>Tên thuốc *</Label>
-                          <Input placeholder="VD: Vitamin C" value={draftMedicineName} onChange={(e) => setDraftMedicineName(e.target.value)} />
+                          <Label>Tên thuốc / Chế phẩm *</Label>
+                          {medicines.length > 0 ? (
+                            <Select value={draftMedicineName} onValueChange={setDraftMedicineName}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Chọn thuốc trong kho" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {medicines.map((med) => (
+                                  <SelectItem key={med.id} value={med.name}>
+                                    {med.name}
+                                    {med.withdrawalPeriod ? ` (Ngưng ${med.withdrawalPeriod} ngày)` : ''}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Input placeholder="VD: Vitamin C" value={draftMedicineName} onChange={(e) => setDraftMedicineName(e.target.value)} />
+                          )}
                         </div>
                         <div className="grid gap-2">
                           <Label>Liều lượng</Label>
                           <Input placeholder="VD: 5g/kg thức ăn" value={draftDosage} onChange={(e) => setDraftDosage(e.target.value)} />
                         </div>
                       </div>
+                      {(selectedMedInfo?.type === 'antibiotic' || (selectedMedInfo?.withdrawalPeriod ?? 0) > 0) && (
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
+                          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Lưu ý an toàn truy xuất nguồn gốc:</strong> Thuốc này yêu cầu thời gian ngưng thuốc tối thiểu{' '}
+                            <strong>{selectedMedInfo?.withdrawalPeriod || 14} ngày</strong> trước khi kéo lưới thu hoạch để không tồn dư kháng sinh.
+                          </span>
+                        </div>
+                      )}
                       <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
                           <Label>Ngày bắt đầu *</Label>
@@ -413,7 +442,13 @@ export default function DiaryPage() {
                   <CardTitle>Hao hụt</CardTitle>
                   <CardDescription>Ghi chép số lượng hao hụt hàng ngày</CardDescription>
                 </div>
-                <Dialog open={mortalityDialogOpen} onOpenChange={setMortalityDialogOpen}>
+                <div className="flex items-center gap-2">
+                  {mortalityLogs.length > 0 && (
+                    <Button variant="outline" size="sm" onClick={handleExportMortality}>
+                      <FileDown className="mr-2 h-4 w-4" />Xuất Excel
+                    </Button>
+                  )}
+                  <Dialog open={mortalityDialogOpen} onOpenChange={setMortalityDialogOpen}>
                   <DialogTrigger asChild>
                     <Button size="sm"><Plus className="mr-2 h-4 w-4" />Thêm mới</Button>
                   </DialogTrigger>
@@ -447,10 +482,55 @@ export default function DiaryPage() {
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
+                </div>
               </div>
             </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground text-center py-8">Chưa có ghi chép hao hụt</p>
+            <CardContent className="space-y-4">
+              {mortalitySummary.stocked > 0 && (
+                <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 p-3 text-sm">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Tổng thả ban đầu</p>
+                    <p className="font-bold">{mortalitySummary.stocked.toLocaleString('vi-VN')} con</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Hao hụt lũy kế</p>
+                    <p className="font-bold text-destructive">
+                      {mortalitySummary.totalDead.toLocaleString('vi-VN')} con
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Tỷ lệ sống ước tính</p>
+                    <p className="font-bold text-emerald-600">
+                      {mortalitySummary.survivalPct?.toFixed(1)}% ({mortalitySummary.remaining?.toLocaleString('vi-VN')} con)
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {mortalityLogs.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">Chưa có ghi chép hao hụt</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ngày ghi nhận</TableHead>
+                      <TableHead className="text-right">Số lượng hao hụt (con)</TableHead>
+                      <TableHead>Nguyên nhân / Ghi chú</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mortalityLogs.map((m) => (
+                      <TableRow key={m.id}>
+                        <TableCell>{formatDate(m.loggedAt)}</TableCell>
+                        <TableCell className="text-right font-semibold text-destructive">
+                          -{m.quantity.toLocaleString('vi-VN')} con
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{m.cause || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

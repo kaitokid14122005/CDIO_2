@@ -124,8 +124,11 @@ export default function LandingPage() {
           </div>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-6">
-            <a href="#check" className="hidden sm:flex items-center gap-2 text-sm font-bold text-white/90 hover:text-white transition-all px-6 py-2.5 rounded-full border border-white/20 hover:border-white/40 hover:bg-white/5 active:scale-95 group">
+          <div className="flex items-center gap-3 md:gap-4">
+            <Link href="/restaurants" className="hidden md:flex items-center gap-2 text-sm font-bold text-amber-300 hover:text-amber-200 transition-all px-5 py-2.5 rounded-full border border-amber-300/30 hover:border-amber-300/60 hover:bg-amber-400/10 active:scale-95">
+              Đặt hàng Nhà hàng
+            </Link>
+            <a href="#check" className="hidden sm:flex items-center gap-2 text-sm font-bold text-white/90 hover:text-white transition-all px-5 py-2.5 rounded-full border border-white/20 hover:border-white/40 hover:bg-white/5 active:scale-95 group">
               <QrCode className="h-4 w-4 group-hover:rotate-12 transition-transform" />
               Tra cứu lô hàng
             </a>
@@ -179,9 +182,9 @@ export default function LandingPage() {
             <Link href="/register" className="w-full sm:w-auto bg-[#fb923c] hover:bg-[#f97316] text-white px-10 py-4.5 rounded-full font-black text-lg transition-all transform hover:scale-105 shadow-[0_10px_40px_-10px_rgba(249,115,22,0.5)]">
               Dùng thử miễn phí
             </Link>
-            <button className="w-full sm:w-auto bg-white/10 backdrop-blur-md border-2 border-white/30 text-white px-10 py-4.5 rounded-full font-black text-lg hover:bg-white/20 transition-all">
-              Xem demo
-            </button>
+            <Link href="/restaurants" className="w-full sm:w-auto bg-white/10 backdrop-blur-md border-2 border-white/30 text-white px-10 py-4.5 rounded-full font-black text-lg hover:bg-white/20 transition-all">
+              Đặt hàng Nhà hàng
+            </Link>
           </motion.div>
         </div>
       </section>
@@ -286,7 +289,7 @@ export default function LandingPage() {
                 value={batchCode}
                 onChange={(e) => setBatchCode(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                placeholder="Nhập mã lô hàng (e.g. AT-2024-001)"
+                placeholder="Nhập mã lô hàng (VD: TS-202605-G0QG)"
                 className="flex-1 bg-transparent text-white placeholder-white/50 px-4 py-3 outline-none font-medium text-sm"
               />
               <button
@@ -367,13 +370,16 @@ export default function LandingPage() {
         </div>
       </footer>
 
-      {/* Support Widget */}
-      <button className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-tr from-[#7c3aed] to-[#3b82f6] text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-[100] group">
+      {/* Quick Trace / Restaurant Widget */}
+      <Link
+        href="/restaurants"
+        className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-tr from-[#0f766e] to-[#0284c7] text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-[100] group"
+      >
         <MessageCircle className="h-8 w-8 group-hover:rotate-12 transition-transform" />
         <div className="absolute bottom-full right-0 mb-4 bg-white text-[#002855] px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl pointer-events-none translate-y-2 group-hover:translate-y-0">
-          Chat với chúng tôi?
+          Nhà hàng đặt thủy sản tươi sống
         </div>
-      </button>
+      </Link>
 
     </div>
   )

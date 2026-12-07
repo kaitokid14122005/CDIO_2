@@ -1,6 +1,7 @@
 'use client'
 
-import { AlertTriangle, AlertCircle } from 'lucide-react'
+import Link from 'next/link'
+import { AlertTriangle, AlertCircle, ArrowUpRight } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import type { Alert } from '@/models/types'
@@ -47,9 +48,10 @@ export function AlertsList({ alerts }: AlertsListProps) {
             {alerts.map((alert) => {
               const Icon = getAlertIcon(alert.severity)
               return (
-                <div
+                <Link
                   key={alert.id}
-                  className="flex items-start gap-3 rounded-lg border p-3"
+                  href={alert.pondId ? `/ponds/${alert.pondId}` : '/iot'}
+                  className="flex items-start gap-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors group"
                 >
                   <Icon
                     className={`h-5 w-5 mt-0.5 ${alert.severity === 'error'
@@ -59,17 +61,18 @@ export function AlertsList({ alerts }: AlertsListProps) {
                   />
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{alert.pondName}</span>
+                      <span className="font-medium group-hover:text-primary transition-colors">{alert.pondName}</span>
                       <Badge variant={getAlertBadgeVariant(alert.severity)}>
                         {getTypeLabel(alert.type)}
                       </Badge>
+                      <ArrowUpRight className="h-3.5 w-3.5 ml-auto text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>
                     <p className="text-sm text-muted-foreground">
                       {alert.message}: {alert.value.toFixed(2)} (Ngưỡng:{' '}
                       {alert.threshold.min} - {alert.threshold.max})
                     </p>
                   </div>
-                </div>
+                </Link>
               )
             })}
           </div>
